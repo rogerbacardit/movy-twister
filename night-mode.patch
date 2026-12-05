@@ -1,0 +1,91 @@
+--- ui-v15j-octave-plusminus.js	2026-12-04 14:54:44
++++ ui-v15k-night.js	2026-12-05 02:39:08
+@@ -6,8 +6,74 @@
+          MoveShift, MoveBack, MoveMainButton, MoveMainKnob,
+          MoveLeft, MoveRight, MoveUp, MoveDown
+ } from "/data/UserData/schwung/shared/constants.mjs";
+-import { setLED, setButtonLED, decodeDelta }
++import { setLED as rawSetLED, setButtonLED as rawSetButtonLED, decodeDelta, invalidateLedCache }
+     from "/data/UserData/schwung/shared/input_filter.mjs";
++
++// --- Modo noche: Shift + Menu cicla 0 normal / 1 tenue / 2 muy tenue ---
++var NIGHT_FILE = "/data/UserData/schwung/movy-night.txt";
++var nightLevel = 0;
++try {
++  const f = std.open(NIGHT_FILE, "r");
++  if (f) { nightLevel = parseInt(f.readAsString(), 10) || 0; f.close(); }
++} catch (e) {}
++var NIGHT_PALETTE_CCS = [40, 41, 42, 43, 71, 72, 73, 74, 75, 76, 77, 78, 85, 86, 118];
++var NIGHT_MAX = 6;
++var NIGHT_WHITE = [1, 0.7, 0.5, 0.35, 0.2, 0.1, 0.04];
++var NIGHT_DIM = [0, 65, 67, 69, 71, 73, 75, 77, 79, 81, 83, 85, 87, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107, 109, 111, 113, 115, 65, 73, 79, 77, 87, 85, 103, 109, 111, 77, 73, 77, 77, 77, 77, 77, 91, 91, 91, 91, 95, 95, 95, 111, 111, 111, 91, 91, 91, 91, 111, 111, 111, 111, 77, 77, 111, 111, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 123, 119, 123, 123, 123, 123, 124, 101, 85, 67];
++var NIGHT_DARK = [0, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100, 102, 104, 106, 108, 110, 112, 114, 116, 66, 74, 80, 78, 88, 86, 104, 110, 112, 78, 74, 78, 78, 78, 78, 78, 92, 92, 92, 92, 96, 96, 96, 112, 112, 112, 92, 92, 92, 92, 112, 112, 112, 112, 78, 78, 112, 112, 66, 66, 68, 68, 70, 70, 72, 72, 74, 74, 76, 76, 78, 78, 80, 80, 82, 82, 84, 84, 86, 86, 88, 88, 90, 90, 92, 92, 94, 94, 96, 96, 98, 98, 100, 100, 102, 102, 104, 104, 106, 106, 108, 108, 110, 110, 112, 112, 114, 114, 116, 116, 117, 119, 124, 119, 119, 119, 119, 124, 102, 86, 68];
++function nightColor(c, alt) {
++  if (nightLevel === 0 || c <= 0 || c > 127) return c;
++  const bg = c >= 65 && c <= 116;
++  switch (nightLevel) {
++    case 1: return alt ? NIGHT_DIM[c] : c;
++    case 2: return NIGHT_DIM[c];
++    case 3: return alt ? NIGHT_DARK[c] : NIGHT_DIM[c];
++    case 6: return bg ? 0 : NIGHT_DARK[c];
++    default: return NIGHT_DARK[c];
++  }
++}
++function nightAlt(note) {
++  const k = note >= 68 ? note - 68 : note - 16;
++  return ((k & 7) + (k >> 3)) & 1;
++}
++function nightWhite(v) {
++  if (nightLevel === 0 || v <= 0) return v;
++  return Math.max(1, Math.round(v * NIGHT_WHITE[nightLevel]));
++}
++function setLED(note, color, force) {
++  rawSetLED(note, nightColor(color, nightAlt(note)), force);
++}
++function setButtonLED(cc, color, force) {
++  rawSetButtonLED(cc, NIGHT_PALETTE_CCS.indexOf(cc) >= 0 ? nightColor(color, 1) : nightWhite(color), force);
++}
++var nightAcc = 0;
++function nightTurn(dl) {
++  nightAcc += dl;
++  if (Math.abs(nightAcc) < 5) return;
++  const dir = nightAcc > 0 ? 1 : -1;
++  nightAcc = 0;
++  nightStep(dir);
++}
++function nightStep(dir) {
++  const n = Math.max(0, Math.min(NIGHT_MAX, nightLevel + dir));
++  if (n === nightLevel) return;
++  nightLevel = n;
++  try {
++    const f = std.open(NIGHT_FILE, "w");
++    if (f) { f.puts(String(nightLevel)); f.close(); }
++  } catch (e) {}
++  try {
++    invalidateLedCache();
++    seqLedsInvalidate();
++    chromaticCache.fill(0);
++    drumCache.fill(255);
++    brainPadCache.fill(255);
++    repaint();
++    seqToast("Brillo LED " + (NIGHT_MAX + 1 - nightLevel) + "/" + (NIGHT_MAX + 1), 60);
++  } catch (e) {
++    mlog("night: " + e);
++  }
++}
+ 
+ // src/keyboard/drum-grid.ts
+ function drumCols(cfg) {
+@@ -20608,6 +20674,12 @@
+     }
+   }
+   if ((status & 240) === 176 && d1 === MASTER_CC) {
++    if (appState.shiftHeld) {
++      const dl = decodeDelta(d2);
++      if (dl !== 0) nightTurn(dl);
++      appState.dirty = true;
++      return;
++    }
+     if (volumeKnobDelta(d2)) {
+       momentaryGesture();
+       appState.dirty = true;
