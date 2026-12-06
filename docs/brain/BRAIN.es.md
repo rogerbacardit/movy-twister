@@ -26,7 +26,7 @@ Pulsa **Shift + Step 4**. Vuelve a pulsarlo para salir.
 
 Una **escena** es una parte de tu música (estrofa, estribillo, redoble...). Un **paso** es una escena que suena durante un número de compases (BARS). Cuando acaban los compases, la canción pasa al siguiente paso.
 
-Una canción puede ser cualquier lista de escenas, en cualquier orden y con repeticiones. Puede tener hasta unos 128 pasos.
+Un Set tiene 32 escenas (huecos de clip 1-32 de cada pista; la vista Session sigue mostrando las 8 primeras). Una canción puede ser cualquier lista de escenas, en cualquier orden y con repeticiones. Puede tener hasta unos 128 pasos.
 
 Ejemplo (BARS = 8):
 
@@ -136,6 +136,14 @@ Mientras suena una canción, tres pads la dirigen:
 - **Pad 2, SKIP:** salta a la siguiente sección en el próximo compás. Úsalo cuando una sección se hace larga. Púlsalo varias veces para saltar varias secciones.
 - **Pad 3, FILL:** toca un compás de la escena de relleno de la canción (por ejemplo un redoble) y vuelve a tu sección sin perder la cuenta. Úsalo en el último compás antes de un cambio.
 
+### Salto a una escena y páginas
+
+Un Set tiene **32 escenas** y el Brain hasta **32 canciones**. La pantalla Live muestra 8 de cada a la vez (la **página**; la cabecera muestra `S1` para la página de escenas y `G1` para la de canciones cuando hay más de una):
+
+- **Flechas izquierda / derecha (< >):** cambian la página de **escenas**. Los pads de escena cambian de color de una página a otra.
+- **Shift + < >:** cambia la página de **canciones** (con setlist, la de la setlist, como los pads inferiores 5 / 6).
+- **Pad de escena (sin Shift):** **salta** a esa escena en el siguiente compás. La canción conserva su sitio: el paso en curso sigue contando y, al acabarse su tiempo (o con SKIP), la canción continúa con el paso siguiente al que interrumpiste. HOLD sigue reteniendo, ahora en la escena a la que saltaste. Una escena sin clips no hace nada, ni tampoco un salto durante el último compás de un paso (el siguiente ya está lanzado) o durante un fill: vuelve a pulsar un compás después. Shift + pad de escena sigue abriendo las cues; al editar el orden, el pad de escena sigue añadiendo un paso.
+
 Ejemplo: al público le encanta la estrofa, así que pulsas **HOLD** para quedarte 8 compases más. Pulsas **FILL** para el redoble. Luego **HOLD** otra vez para soltar y entrar al estribillo. Si el estribillo se alarga, **SKIP** al puente.
 
 ## Modos de final
@@ -193,7 +201,10 @@ Mantén pulsados los dos últimos pads de la fila inferior (rojos) durante medio
 | Pad 1 HOLD | Mantener en bucle la sección actual |
 | Pad 2 SKIP | Saltar a la siguiente sección |
 | Pad 3 FILL | Tocar un compás de la escena de relleno |
+| Pad de escena | Saltar a esa escena en el siguiente compás (la canción sigue su orden) |
 | Shift + pad de escena | Abrir las cues de esa sección |
+| Flechas < > | Página de escenas (8 por página) |
+| Shift + flechas < > | Página de canciones (8 por página) |
 | Dos últimos pads inferiores (0,5 s) | Pánico |
 | Shift + K8 | BPM en pasos de 0,1 |
 | Capture / Delete / + - / Back | Renombrar / borrar (pulsar dos veces) / reordenar / subir de nivel |

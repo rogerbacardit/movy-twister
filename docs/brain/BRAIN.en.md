@@ -26,7 +26,7 @@ Press **Shift + Step 4**. Press it again to leave.
 
 A **scene** is a part of your music (verse, chorus, drum roll...). A **step** is one scene played for a number of bars (BARS). When the bars are done, the song moves to the next step.
 
-A song can be any list of scenes, in any order, with repeats. It can have up to about 128 steps.
+A Set has 32 scenes (clip slots 1-32 of each track; the Session view still shows the first 8). A song can be any list of scenes, in any order, with repeats. It can have up to about 128 steps.
 
 Example (BARS = 8):
 
@@ -136,6 +136,14 @@ While a song plays, three pads steer it:
 - **Pad 2, SKIP:** jumps to the next section at the next bar. Use it when a section drags. Press it several times to skip several sections.
 - **Pad 3, FILL:** plays one bar of the song's fill scene (for example a drum roll), then returns to your section without losing the count. Use it on the last bar before a change.
 
+### Jump to a scene, and pages
+
+A Set has **32 scenes** and a Brain Set up to **32 songs**. The Live screen shows 8 of each at a time (the **page**; the header shows `S1` for the scenes' page and `G1` for the songs' page when there is more than one):
+
+- **Left / Right arrows (< >):** turn the **scenes'** page. The scene pads change colour from page to page.
+- **Shift + < >:** turn the **songs'** page (with a setlist, its page, like bottom pads 5 / 6).
+- **Scene pad (no Shift):** **jumps** to that scene at the next bar. The song keeps its place: the step in course keeps counting, and when its time runs out (or you press SKIP) the song goes on with the step after the one you interrupted. HOLD still holds, now on the scene you jumped to. A scene with no clips does nothing, and neither does a jump during the last bar of a step (the next step is already launched) or during a fill: press again one bar later. Shift + scene pad still opens the cues; while you edit the order, a scene pad still adds a step.
+
 Example: the crowd loves the verse, so press **HOLD** to stay 8 more bars. Press **FILL** for the roll. Then **HOLD** again to release into the chorus. If the chorus drags, **SKIP** to the bridge.
 
 ## End modes
@@ -193,7 +201,10 @@ Hold the last two pads of the bottom row (red) for half a second. Movy sends All
 | Pad 1 HOLD | Keep looping the current section |
 | Pad 2 SKIP | Jump to the next section |
 | Pad 3 FILL | Play one bar of the fill scene |
+| Scene pad | Jump to that scene at the next bar (the song keeps its order) |
 | Shift + scene pad | Open that section's cues |
+| Arrows < > | Scenes' page (8 per page) |
+| Shift + arrows < > | Songs' page (8 per page) |
 | Last two bottom pads (hold 0.5 s) | Panic |
 | Shift + K8 | BPM in 0.1 steps |
 | Capture / Delete / + - / Back | Rename / delete (press twice) / reorder / go up |
