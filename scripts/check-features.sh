@@ -24,6 +24,7 @@ FEATURES=(
   "Web SONG page opens Sets|setOpen"
   "USB OUT per track|usbmap"
   "USB AUDIO: main out to a computer (Settings)|usbAudio"
+  "Shift+Loop+step = loop length|loopLengthStep"
 )
 bad=0
 for f in "${FEATURES[@]}"; do

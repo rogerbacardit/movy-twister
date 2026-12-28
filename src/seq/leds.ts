@@ -21,6 +21,7 @@ import { sessionPaintGrid } from './session.js';
 import { sceneStepLed, songSceneRowActive } from './song.js';
 import { sessionButtonHeld, sessionStepLed, trackSelectActive } from './track-select.js';
 import { muteHeld } from './router-buttons.js';
+import { loopHeld } from './loop-mode.js';
 import { loopEndBar, loopStartBar, occHasStep, seqState, stepInLoop } from './state.js';
 import { stepRecActive, stepRecCanGoLeft, stepRecHead } from './step-rec.js';
 import { cachedSetLED, cachedSetButtonLED, cachedSetAnimLED, ledFrameReset, seqLedsInvalidate } from './led-cache.js';
@@ -326,7 +327,7 @@ export function seqLedsTick(
         return;
     }
     paintTrackButtons();
-    paintStepIcons(shiftHeld);
+    paintStepIcons(shiftHeld && !loopHeld());   // Shift + Loop + step = loop length
     paintAffordances(currentView, barOffset, maxOff, shiftHeld);
     /* Mute held: the row is the 16-track mute map (router-steps.ts). Above
      * every other row painter, because the map is what the row MEANS while the

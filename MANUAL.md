@@ -1209,7 +1209,14 @@ it for a momentary peek. While it is up, the step row is a bar selector:
 | **Double-tap** a bar | Loop just that bar |
 | Press **two bars** | Loop the range between them, inclusive |
 | Hold **Loop** + jog | Grow or shrink the loop by whole bars |
+| Hold **Shift + Loop** + step *N* | Make the loop *N* bars long, from where it already starts |
 | **Shift + Step 15** | Double the loop — notes and length |
+
+**Shift + Loop + step** is the quick way to a length: step 1 is one bar, step 4
+four, step 16 all sixteen. The loop keeps its start, so one that begins at bar 3
+stops growing at bar 16. Shortening never deletes notes. While both buttons are
+down the [shifted step shortcuts](#shift--step-shortcuts) are off; in Session
+view Loop still means scenes.
 
 Setting a window brings the view with it, so you are never left editing a bar
 that has just stopped playing.
@@ -2154,6 +2161,7 @@ behaviour you'd like — or, better, a PR.
 | **Hold Note/Session + step** | Jump to that track (pads, screen, knobs) while the step row stays a track selector — keep tapping to keep switching. Releasing keeps the last track you picked. |
 | **Loop** | Toggle the bar selector and the note view (knobs idle); hold + jog resizes the loop. See [The Loop view](#the-loop-view). |
 | **Loop + bar** | Press one bar to view it, two to loop that range, double-tap for a 1-bar loop. |
+| **Shift + Loop + step** | *(Track view)* Loop length in bars: step 4 = 4 bars, step 16 = 16. |
 | **Loop + Step 1 / 3 / 5 / 7 / 9 / 11 / 13 / 15** | *(Session view)* **Scenes 1-8** — launch a whole clip column, or build a song. Loop is a modifier only there: it does not latch the bar selector. |
 | **Left / Right** | Navigate bars — the loop's own bars plus one empty bar past its end (or nudge held steps). |
 | **Copy** | Duplicate a step / clip / bar (context-dependent). |

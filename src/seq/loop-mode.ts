@@ -6,6 +6,7 @@
  *                       simultaneous presses and hold-first-then-second).
  * - Double-tap a bar  → 1-bar loop at that bar.
  * - Hold Loop + wheel → grow/shrink the loop by whole bars.
+ * - Shift + Loop + step N → the loop is N bars long, from its current start.
  *
  * The engine owns the loop window; this module only emits `loop`/`dbl`
  * commands and the optimistic mirror is corrected by the next status poll. */
@@ -94,6 +95,15 @@ export function loopWheel(delta: number): boolean {
     const next = Math.max(1, Math.min(bars + (delta > 0 ? 1 : -1), MAX_BARS - start));
     setLoopBars(start, start + next - 1);
     return true;
+}
+
+/* Shift + Loop + step N: the loop becomes N bars long from its current start
+ * (setLoopBars stops it at bar 16). Track view only — the caller routes Session
+ * view's row before this. */
+export function loopLengthStep(button: number): void {
+    momentaryGesture(); // modifier use; release reverts, never latches
+    const start = loopStartBar();
+    setLoopBars(start, start + button);
 }
 
 /* Step press in Loop Mode = bar selection. The *At variant takes the timestamp so
