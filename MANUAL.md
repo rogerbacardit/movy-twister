@@ -1722,6 +1722,12 @@ the new level. It is a property of this device, not of a Set, so it stays put
 across Sets and restarts. (On top of other loud audio the mix can still limit;
 the click itself never clips.)
 
+**USB AUDIO** is what a computer on USB-C records from the "Ableton Move Audio"
+input. **Turn knob 1**: **MIC** is the microphone, **MAIN OUT** is what the jack
+plays. Move goes back to the microphone every time it starts; Movy remembers your
+choice and sets it again. **AS MOVE** means you have not chosen, so Movy leaves it
+alone. MAIN OUT mutes the built-in speaker, so listen on headphones or the jack.
+
 **MIGRATE FROM MOVE**, the last row, runs the migration from Move again. The
 first jog click arms it (the row reads **CONFIRM?**, and moving off disarms
 it), the second runs it. The hint below shows when the migration last ran. It

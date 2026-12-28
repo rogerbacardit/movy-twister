@@ -7,7 +7,7 @@
 import {
     installMockFs, uninstallMockFs, PREFS_PATH,
     flagsPageState, flagsPageActive, flagsPageJog, resetFlagsPage,
-    flagsRowCount, backupsRowSelected, clickRowSelected, migrateRowSelected, actionRowSelected,
+    flagsRowCount, backupsRowSelected, clickRowSelected, usbAudioRowSelected, migrateRowSelected, actionRowSelected,
     readPrefClickDb, clickVolumeTurn, clickVolumeLabel, resetClickVolume,
     buildFlagsPageVM, VISIBLE_ROWS, firstVisibleRow,
     wrapWords, HINT_W, HINT_LINES, fontWidth, W,
@@ -78,13 +78,14 @@ export async function run() {
     ok('which is CLICK VOLUME', clickRowSelected());
     flagsPageJog(1);
     eq('jog moves down', flagsPageState.selected, 1);
-    ok('onto BACKUPS', backupsRowSelected());
+    ok('onto USB AUDIO', usbAudioRowSelected());
+    flagsPageJog(1);
+    ok('then BACKUPS', backupsRowSelected());
     flagsPageJog(1);
     ok('and the migrate row is last', migrateRowSelected());
     flagsPageJog(-1);
-    eq('and back up', flagsPageState.selected, 1);
-    flagsPageJog(-1);
-    flagsPageJog(-1);
+    eq('and back up', flagsPageState.selected, 2);
+    for (let i = 0; i < 10; i++) flagsPageJog(-1);
     eq('the top is clamped, not wrapped', flagsPageState.selected, 0);
     for (let i = 0; i < 10; i++) flagsPageJog(1);
     eq('and so is the bottom', flagsPageState.selected, flagsRowCount() - 1);
@@ -105,16 +106,16 @@ export async function run() {
      * and undrawn — and every screenshot stayed byte-identical, because the
      * viewmodel never changed. */
     eq('one drawn row per selectable row', vm.rows.length, flagsRowCount());
-    eq('the rows', vm.rows.map((r) => r.name).join(','), 'CLICK VOLUME,BACKUPS,MIGRATE FROM MOVE');
+    eq('the rows', vm.rows.map((r) => r.name).join(','), 'CLICK VOLUME,USB AUDIO,BACKUPS,MIGRATE FROM MOVE');
     eq('exactly one row is selected', vm.rows.filter((r) => r.selected).length, 1);
     ok('CLICK VOLUME explains itself', vm.hint.length > 0);
     eq('and shows the default level', vm.rows[0].value, '0 dB');
 
     /* The band follows the selection, or it is describing a different row than
      * the one under the inverted band. */
-    flagsPageJog(2);
+    flagsPageJog(3);
     const mv = buildFlagsPageVM();
-    ok('the migrate row can be selected', mv.rows[2].selected);
+    ok('the migrate row can be selected', mv.rows[3].selected);
     ok('and the hint is its own', mv.hint.toLowerCase().includes('from move'), mv.hint);
 
     /* Scrolling: the list is short, and the window is asserted at a length it
@@ -167,6 +168,49 @@ export async function run() {
     eq('a restart restores the level into the engine', eng.params.clickdb, '11');
     uninstallMockEngine(); uninstallMockFs();
     resetClickVolume(); resetSeqEngine();
+}
+
+/* ── USB AUDIO: silent until chosen, durable, the pair Move itself sends ──── */
+{
+    _log('\nUSB audio');
+
+    const { usbAudioLabel, usbAudioTurn, resetUsbAudio } = await import('../../dist/esm/seq/usb-audio.js');
+    const real = globalThis.move_midi_internal_send;
+    const sent = [];
+    globalThis.move_midi_internal_send = (m) => { if ((m[0] & 0x0F) < 8) sent.push(m); };
+    /* The SysEx bytes back out of the packets, as the hardware reads them. */
+    const bytes = (m) => {
+        const out = [];
+        for (let i = 0; i < m.length; i += 4) out.push(...m.slice(i + 1, i + 1 + { 4: 3, 5: 1, 6: 2, 7: 3 }[m[i]]));
+        return out.map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    };
+    const pair = (route, src) => [[0x12, route], [0x14, src]].map(([k, v]) =>
+        ['f0 00 21 1d 01 01 37', k.toString(16), '0' + v, ...Array(12).fill('00'), 'f7'].join(' ')).join(' ');
+    const boot = () => { resetUsbAudio(); resetSeqEngine(); uninstallMockEngine(); installMockEngine(); seqEngineTick(); };
+
+    installMockFs();
+    installMockEngine();
+    boot();
+    eq('a fresh install leaves the hardware as Move set it', sent.length, 0);
+    eq('and says so', usbAudioLabel(), 'AS MOVE');
+
+    usbAudioTurn(1);
+    eq('right is the main output', usbAudioLabel(), 'MAIN OUT');
+    eq('one send, so the pair cannot be split', sent.length, 1);
+    eq('and it is what Move sends', bytes(sent[0]), pair(2, 1));
+    ok('small enough for one frame (20 packets)', sent[0].length <= 80, String(sent[0].length));
+
+    boot();
+    eq('a restart sends it again: the box forgets', sent.length, 2);
+    eq('the same pair', bytes(sent[1]), pair(2, 1));
+
+    usbAudioTurn(-1);
+    eq('left is the microphone', usbAudioLabel(), 'MIC');
+    eq('which gives the speaker back', bytes(sent[2]), pair(0, 0));
+
+    globalThis.move_midi_internal_send = real;
+    uninstallMockEngine(); uninstallMockFs();
+    resetUsbAudio(); resetSeqEngine();
 }
 
 /* ── The hint band: every row says what it does, in two lines ────────────── */

@@ -28,7 +28,7 @@ const clampPct = (v: unknown): number =>
 type PrefsFile = {
     defaultQuant?: unknown; fileDirs?: unknown; moduleBlacklist?: unknown;
     fullVelocity?: unknown; masterVolume?: unknown; clickDb?: unknown;
-    midiIn?: unknown; usbOut?: unknown;
+    midiIn?: unknown; usbOut?: unknown; usbAudio?: unknown;
 };
 
 function readPrefs(): PrefsFile {
@@ -165,6 +165,18 @@ export function readPrefMidiIn(): unknown {
 
 export function writePrefMidiIn(channels: number[]): void {
     writePrefs((p) => { p.midiIn = channels.slice(); });
+}
+
+/* What a computer on USB-C records (seq/usb-audio.ts); null = never chosen. */
+export type UsbAudio = 'mic' | 'main';
+
+export function readPrefUsbAudio(): UsbAudio | null {
+    const v = readPrefs().usbAudio;
+    return v === 'mic' || v === 'main' ? v : null;
+}
+
+export function writePrefUsbAudio(v: UsbAudio): void {
+    writePrefs((p) => { p.usbAudio = v; });
 }
 
 /* Each track's USB OUT channel (track/usb-out.ts), machine-level like MIDI IN. */

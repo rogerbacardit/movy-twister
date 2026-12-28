@@ -38,7 +38,7 @@ import {
 } from '../../dist/esm/seq/prefs.js';
 import {
     flagsPageState, flagsPageActive, flagsPageJog, resetFlagsPage,
-    flagsRowCount, backupsRowSelected, clickRowSelected, migrateRowSelected, actionRowSelected,
+    flagsRowCount, backupsRowSelected, clickRowSelected, usbAudioRowSelected, migrateRowSelected, actionRowSelected,
 } from '../../dist/esm/seq/flags-page.js';
 import { buildFlagsPageVM } from '../../dist/esm/seq/flags-page-vm.js';
 import { schwungPageFor,
@@ -251,7 +251,7 @@ export {
     readPrefFileDir, writePrefFileDir, PREFS_PATH,
     schwungPageFor, schwungGridReload, schwungGridDrop,
     batchKeys, fill, KEEP_EPOCHS, BATCH_MAX_KEYS, BATCH_VALUE_MAX,
-    flagsPageState, flagsRowCount, backupsRowSelected, clickRowSelected, migrateRowSelected, actionRowSelected, flagsPageActive, flagsPageJog, resetFlagsPage,
+    flagsPageState, flagsRowCount, backupsRowSelected, clickRowSelected, usbAudioRowSelected, migrateRowSelected, actionRowSelected, flagsPageActive, flagsPageJog, resetFlagsPage,
     buildFlagsPageVM, VISIBLE_ROWS, firstVisibleRow, resetPorts,
     wrapWords, HINT_W, HINT_LINES, DETENT_DIV, fontWidth, W,
     serializeUiState, applyUiState, resetUiState,

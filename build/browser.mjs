@@ -378,6 +378,7 @@ await esbuild.build({
         /* Its USB OUT channel, the menu's other row. */
         resolve(root, 'src/track/usb-out.ts'),
         resolve(root, 'src/seq/track-menu.ts'),
+        resolve(root, 'src/seq/track-menu-input.ts'),
         resolve(root, 'src/track/chain-persist.ts'),
         resolve(root, 'src/track/chains-file.ts'),
         resolve(root, 'src/track/chain-payload.ts'),
@@ -416,6 +417,7 @@ await esbuild.build({
         resolve(root, 'src/seq/quant.ts'),
         resolve(root, 'src/seq/prefs.ts'),
         resolve(root, 'src/seq/click-volume.ts'),
+        resolve(root, 'src/seq/usb-audio.ts'),
         resolve(root, 'src/seq/quant-overlay.ts'),
         resolve(root, 'src/renderer/cpu-view.ts'),
         resolve(root, 'src/seq/cpu-page.ts'),
