@@ -12,7 +12,7 @@ import { NUM_STEP_BUTTONS } from './constants.js';
 import { deleteActive, deleteStep } from './edit-ops.js';
 import { dupActive, onUnit as dupOnUnit } from './duplicate.js';
 import { seqCmd } from './engine.js';
-import { loopHeld, loopLengthStep, loopStepOff, loopStepOn } from './loop-mode.js';
+import { loopLengthHeld, loopLengthStep, loopStepOff, loopStepOn } from './loop-mode.js';
 import { shiftStepFunction } from './step-shortcuts.js';
 import { muteHeld, muteMarkGestured, muteShiftHeld } from './router-buttons.js';
 import { toggleMute, toggleSolo } from '../mixer/track-mutes.js';
@@ -131,9 +131,10 @@ export function handleStepButton(button: number, on: boolean, shiftHeld: boolean
             : { kind: 'step', track: watchedTrack(), step: absB });
     } else if (on && deleteActive()) {
         deleteStep(button);
+    } else if (on && loopLengthHeld()) {
+        loopLengthStep(button);   // Loop HELD; latched, the row selects bars below
     } else if (on && shiftHeld) {
-        if (loopHeld()) loopLengthStep(button);   // Loop HELD, not latched
-        else shiftStepFunction(button);
+        shiftStepFunction(button);
     } else if (on) {
         const absB = seqState.barOffset * NUM_STEP_BUTTONS + button;
         // The hold-A + press-B length gesture is melodic-only and fires only

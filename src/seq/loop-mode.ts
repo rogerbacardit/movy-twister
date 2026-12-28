@@ -6,7 +6,8 @@
  *                       simultaneous presses and hold-first-then-second).
  * - Double-tap a bar  → 1-bar loop at that bar.
  * - Hold Loop + wheel → grow/shrink the loop by whole bars.
- * - Shift + Loop + step N → the loop is N bars long, from its current start.
+ * - Hold Loop + step N → the loop is N bars long, from its current start. The bar
+ *                       gestures above are for the LATCHED view (tap Loop).
  *
  * The engine owns the loop window; this module only emits `loop`/`dbl`
  * commands and the optimistic mirror is corrected by the next status poll. */
@@ -21,7 +22,7 @@ import { seqHeaderAnnounce, seqToast } from './render.js';
 import { songLoopHold } from './song.js';
 import { clipBars, loopStartBar, seqState } from './state.js';
 import { watchedTrack } from './watch.js';
-import { moduleOwnsStepRow } from '../keyboard/module-input.js';
+import { moduleOwnsLoopKnobs, moduleOwnsStepRow } from '../keyboard/module-input.js';
 
 const MAX_BARS = 16;
 /* Wall-clock, not tick-counted: the device tick rate is not a stable constant
@@ -50,10 +51,10 @@ export function loopButton(down: boolean): void {
     if (down) {
         held = true;
         if (seqState.sessionMode) return;
-        /* A module that owns the step row (step_buttons_param) owns Loop too:
-         * here it is a pure modifier (Loop + knob), the row is not bars. */
-        if (moduleOwnsStepRow()) return;
-        loopPrev = seqState.loopMode;
+        if (moduleOwnsLoop()) return;
+        /* A module's own step row (ChordGen's roots) lends itself to the bars
+         * only while Loop is down: the view never latches there. */
+        loopPrev = seqState.loopMode && !moduleOwnsStepRow();
         momentaryDown(CC_LOOP_BTN, () => {
             seqState.loopMode = loopPrev;
             appState.dirty = true;   // erase the readout band on the way out
@@ -69,7 +70,7 @@ export function loopButton(down: boolean): void {
          * sessionMode guard is for the press that STARTED in Track view and is
          * released after a view change: there are no bars in front of the user
          * to toggle away from. */
-        if (momentaryUp(CC_LOOP_BTN) === 'tap' && loopPrev && !seqState.sessionMode) {
+        if (momentaryUp(CC_LOOP_BTN) === 'tap' && (loopPrev || moduleOwnsStepRow()) && !seqState.sessionMode) {
             seqState.loopMode = false; // tap while already in Loop → back to Note
             appState.dirty = true;
             seqHeaderAnnounce('Note');
@@ -79,6 +80,17 @@ export function loopButton(down: boolean): void {
 
 export function loopHeld(): boolean {
     return held;
+}
+
+/* A module that takes the steps AND Loop + knob (Looper 606) owns Loop: a pure
+ * modifier there, the row is never bars. */
+function moduleOwnsLoop(): boolean {
+    return moduleOwnsStepRow() && moduleOwnsLoopKnobs();
+}
+
+/** Loop is down and the step row sets the loop's length. */
+export function loopLengthHeld(): boolean {
+    return held && !seqState.sessionMode && !moduleOwnsLoop();
 }
 
 /* Wheel turn while Loop is held: resize the loop by whole bars from its
@@ -97,7 +109,7 @@ export function loopWheel(delta: number): boolean {
     return true;
 }
 
-/* Shift + Loop + step N: the loop becomes N bars long from its current start
+/* Loop held + step N: the loop becomes N bars long from its current start
  * (setLoopBars stops it at bar 16). Track view only — the caller routes Session
  * view's row before this. */
 export function loopLengthStep(button: number): void {

@@ -20,7 +20,7 @@ import {
 } from './constants.js';
 import { engineReady, seqCmd } from './engine.js';
 import { recToggle } from '../undo/rec-pass.js';
-import { loopHeld, loopWheel } from './loop-mode.js';
+import { loopHeld, loopLengthHeld, loopWheel } from './loop-mode.js';
 import { momentaryGesture } from './momentary.js';
 import { sessionPad } from './session.js';
 import { brainArrow, brainLiveActive, brainPad, brainPadUp, brainPlay, brainStep } from '../brain/live.js';
@@ -82,10 +82,10 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
         }
         /* A module that declares step_buttons_param owns the row on its own
          * track (Shift keeps the shifted step functions, Mute the mute map,
-         * Session view the track selector). */
+         * held Loop the loop length, Session view the track selector). */
         const sb = d1 - STEP_NOTE_BASE, bit = 1 << sb;
         if (statusType === 0x90 && d2 > 0) {
-            if (!shiftHeld && !muteHeld() && !seqState.sessionMode && !seqState.trackSelectHold
+            if (!shiftHeld && !muteHeld() && !loopLengthHeld() && !seqState.sessionMode && !seqState.trackSelectHold
                 && moduleStepButton(sb, true)) { moduleSteps |= bit; return true; }
         } else if (moduleSteps & bit) {          // the release of a press the module took
             moduleSteps &= ~bit;

@@ -3735,6 +3735,30 @@ _log('\napp-loop: module step buttons + Loop knob');
     appState.shiftHeld = false;
     advance(2);
     eq('Shift + step is not the module\'s', env.params['synth:step'], undefined);
+
+    /* A step row without loop_knob_param (ChordGen's roots) lends itself to
+     * held Loop: the step is a loop length, never the module's. */
+    engine.reset();
+    sendMidi([0xB0, CC_LOOP, 127]); advance(8);
+    eq('held Loop shows the bars on the module\'s row', seqState.loopMode, true);
+    stepTap(3);
+    eq('Loop + step is not the module\'s', env.params['synth:step'], undefined);
+    eq('Loop + step 4 sets a 4-bar loop', engine.ops.some((o) => /^loop \d+ 0 64$/.test(o)), true);
+    sendMidi([0xB0, CC_LOOP, 0]); advance(8);
+    eq('releasing Loop gives the row back', seqState.loopMode, false);
+    sendMidi([0xB0, CC_LOOP, 127]); sendMidi([0xB0, CC_LOOP, 0]); advance(8);
+    eq('a tap does not latch over the module\'s row', seqState.loopMode, false);
+    stepTap(6);
+    eq('and the steps are the module\'s again', env.params['synth:step'], '6');
+
+    /* With loop_knob_param (Looper 606) Loop stays the module's. */
+    declareSteps({ step_buttons_param: 'step', loop_knob_param: 'loop_knob' });
+    engine.reset();
+    sendMidi([0xB0, CC_LOOP, 127]); advance(2);
+    stepTap(3);
+    eq('a module that owns Loop still gets the step', env.params['synth:step'], '3');
+    eq('and the clip\'s loop is left alone', engine.ops.some((o) => o.startsWith('loop ')), false);
+    sendMidi([0xB0, CC_LOOP, 0]); advance(2);
 }
 
 /* ── a module's own bitmap (screen_param) and step_up_param ──────────────── */

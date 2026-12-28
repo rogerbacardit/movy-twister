@@ -140,9 +140,9 @@ export async function run() {
     resetSeqState(); resetLoopMode();
 }
 
-/* ── Shift + Loop + step N = a loop of N bars ─────────────────────────────── */
+/* ── Loop held + step N = a loop of N bars ────────────────────────────────── */
 {
-    _log('\nShift + Loop + step sets the loop length:');
+    _log('\nLoop held + step sets the loop length:');
     const mock = await import('../mock-engine.mjs');
     const { loopButton, resetLoopMode } = await import('../../dist/esm/seq/loop-mode.js');
     const { handleStepButton } = await import('../../dist/esm/seq/router-steps.js');
@@ -154,15 +154,15 @@ export async function run() {
     resetSeqState(); resetLoopMode();
     seqState.lenSteps = 64; seqState.barOffset = 3;
     loopButton(true);
-    press(1, true);                                  // step 2
+    press(1, false);                                 // step 2
     eq('step 2 → 2 bars', seqState.lenSteps, 32);
     eq('the start does not move', seqState.loopStart, 0);
     eq('the view stays inside the loop', seqState.barOffset, 1);
-    press(14, true);                                 // step 15: not Double Loop
+    press(14, true);                                 // Shift changes nothing: not Double Loop
     eq('step 15 → 15 bars, not a doubled loop', seqState.lenSteps, 240);
-    press(15, true);
+    press(15, false);
     eq('step 16 → 16 bars', seqState.lenSteps, 256);
-    press(0, true);
+    press(0, false);
     eq('step 1 → 1 bar', seqState.lenSteps, 16);
     eq('no step is left held', anyStepHeld(), false);
     loopButton(false);
@@ -172,10 +172,10 @@ export async function run() {
     resetSeqState(); resetLoopMode();
     seqState.loopStart = 32; seqState.lenSteps = 32; seqState.barOffset = 2;
     loopButton(true);
-    press(3, true);
+    press(3, false);
     eq('4 bars from bar 3: start', seqState.loopStart, 32);
     eq('4 bars from bar 3: length', seqState.lenSteps, 64);
-    press(15, true);
+    press(15, false);
     eq('capped at bar 16', seqState.loopStart + seqState.lenSteps, 256);
     loopButton(false);
 
@@ -183,20 +183,19 @@ export async function run() {
     resetSeqState(); resetLoopMode();
     seqState.lenSteps = 64;
     loopButton(true);
-    handleStepButton(4, true, true);
+    handleStepButton(4, true, false);
     loopButton(false);
     handleStepButton(4, false, false);
     eq('a late step release writes no note', seqState.occ.some((v) => v !== 0), false);
 
-    // The neighbours are untouched: Loop + step selects, latched Loop + Shift is a shortcut.
+    // The LATCHED view keeps its own gestures: select, range, Shift shortcuts.
     resetSeqState(); resetLoopMode();
     seqState.lenSteps = 64;
-    loopButton(true);
+    loopButton(true); loopButton(false);             // a clean tap latches
+    eq('a tap latches the view', seqState.loopMode, true);
     press(2, false);
-    eq('Loop + step still only selects the bar', seqState.lenSteps, 64);
-    eq('Loop + step views that bar', seqState.barOffset, 2);
-    loopButton(false);
-    seqState.loopMode = true;                        // latched, button up
+    eq('latched: a step only selects the bar', seqState.lenSteps, 64);
+    eq('latched: a step views that bar', seqState.barOffset, 2);
     press(14, true);
     eq('latched Loop: Shift + Step 15 still doubles', seqState.lenSteps, 128);
 
