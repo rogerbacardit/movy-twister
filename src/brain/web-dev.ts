@@ -15,7 +15,10 @@ export const DEV_SLOTS = ['midi_fx1', 'synth', 'fx1', 'fx2'];
 export const DOC_LIVE = 4, DOC_MODULES = 5;      // host/web.h
 const TRACKS = 16, CLIPS = 8;
 const ACTIVE = 20 * 60 * 3;                      // no op for 3 min: the page is gone (it says so every minute)
-const MAX_KEYS = 80, MAX_VALUE = 1024;
+const MAX_KEYS = 192, MAX_VALUE = 1024;
+/* A bulk read runs on the AUDIO thread, and the host refuses one of more than 64 keys
+ * (host/param_bulk.c): a look reads this many, in turns, the last ones to move in every look. */
+const LOOK = 32, HOT = 8;
 const CONTRACT_EVERY = 10;                       // web ticks between two contract looks (one slot each)
 
 export interface Contract { hier: string | null; params: string | null; canvas: string }
@@ -47,11 +50,11 @@ interface Track { m: string[]; p: string; v: [number, string] }
 let active = 0, tick = 0, turn = 0, slotTurn = 0, watch = -1, keys: string[] = [], live = '';
 interface Sent { t: number; mod: string; hier: string | null; params: string | null }
 let tracks: (Track | null)[] = [], sent: (Sent | null)[] = [], revs: number[] = [], rev = 0;
-let values: { [key: string]: string | null } = {};
+let values: { [key: string]: string | null } = {}, hot: string[] = [], at = 0;
 
 export function devReset(): void {
     active = tick = turn = slotTurn = 0; watch = -1; keys = []; live = '';
-    tracks = Array(TRACKS).fill(null); sent = [null, null, null, null]; revs = [0, 0, 0, 0]; values = {};
+    tracks = Array(TRACKS).fill(null); sent = [null, null, null, null]; revs = [0, 0, 0, 0]; values = {}; hot = []; at = 0;
 }
 devReset();
 
@@ -84,11 +87,23 @@ function lookContract(ctx: DevCtx, n: number): void {
     if (ctx.doc(n, JSON.stringify({ t: watch, slot, mod, ...c }))) revs[n] = ++rev;
 }
 
+function read(ctx: DevCtx, part: string[]): void {
+    const r = ctx.getMany(watch, part);
+    part.forEach((k, i) => {
+        const was = values[k], v = r[i] ?? null;
+        if (v === was || (v === null && was)) return;               // a read that failed does not blank a knob
+        if (was !== undefined && was !== null) hot = [k, ...hot.filter((x) => x !== k)].slice(0, HOT);
+        values[k] = v;
+    });
+}
 function lookValues(ctx: DevCtx): void {
     if (!keys.length) return;
-    const r = ctx.getMany(watch, keys);
-    values = {};
-    keys.forEach((k, i) => { values[k] = r[i]; });
+    const part = hot.filter((k) => keys.includes(k));
+    for (let n = 0; n < keys.length && part.length < LOOK; n++) {
+        const k = keys[at = (at + 1) % keys.length];
+        if (!part.includes(k)) part.push(k);
+    }
+    read(ctx, part);
     sendLive(ctx);
 }
 function sendLive(ctx: DevCtx): void {
@@ -102,16 +117,21 @@ export const devModules = (): string[] => tracks[watch]?.m ?? [];
 export function devTouch(track: number): void { if (active > 0) turn = track; }
 
 function doWatch(ctx: DevCtx, op: any): string | null {
-    if (!int(op.track, TRACKS) || !Array.isArray(op.keys) || op.keys.length > MAX_KEYS || !op.keys.every(isKey)) return 'bad op';
+    if (!int(op.track, TRACKS) || !Array.isArray(op.keys) || !op.keys.every(isKey)) return 'bad op';
+    const all: string[] = [...new Set<string>(op.add === true && op.track === watch ? [...keys, ...op.keys] : op.keys)];
+    if (all.length > MAX_KEYS) return 'bad op';
     if (active <= 0) ctx.doc(DOC_MODULES, JSON.stringify(ctx.modules()));
     active = ACTIVE;
     if (op.track !== watch) {
-        watch = op.track; sent = [null, null, null, null]; values = {}; slotTurn = 0;
+        watch = op.track; sent = [null, null, null, null]; values = {}; hot = []; slotTurn = 0;
         lookTrack(ctx, watch);
         for (let n = 0; n < 4; n++) lookContract(ctx, n);       // all at once: this is the screen's first paint
     }
-    keys = op.keys;
-    lookValues(ctx);
+    keys = all;
+    values = Object.fromEntries(keys.filter((k) => k in values).map((k) => [k, values[k]]));
+    const fresh = keys.filter((k) => !(k in values));
+    for (let i = 0; i < fresh.length; i += LOOK) read(ctx, fresh.slice(i, i + LOOK));
+    sendLive(ctx);
     return null;
 }
 

@@ -9,7 +9,7 @@ export async function run() {
     const f = { sel: 0, level: {}, vals: { '2synth:cutoff': '0.5', '2synth:preset_name': 'Brass ' }, mods: { 2: ['', 'obxd', 'tapedelay', ''], 0: ['', 'dr32', '', ''] }, docs: {}, sent: [], reads: 0, writes: [], cmds: [], play: false, favs: {}, saves: true, hier: '{}', opened: [], cleared: [] };
     const ctx = {
         openId: () => 'u1', seq: (c) => f.cmds.push(c), playing: () => f.play, bpm: () => 120, selected: () => f.sel, select: (t) => { f.sel = t; },
-        getMany: (t, ks) => { f.reads++; return ks.map((k) => { const m = /^(\w+)_module$/.exec(k); return m ? (f.mods[t] || [])[W.DEV_SLOTS.indexOf(m[1])] || null : k === 'mix' ? String(f.level[t] ?? 0.75) : f.vals[t + k] ?? null; }); },
+        getMany: (t, ks) => { f.reads++; f.most = Math.max(f.most || 0, ks.length); return ks.map((k) => { const m = /^(\w+)_module$/.exec(k); return m ? (f.mods[t] || [])[W.DEV_SLOTS.indexOf(m[1])] || null : k === 'mix' ? String(f.level[t] ?? 0.75) : f.vals[t + k] ?? null; }); },
         contract: () => ({ hier: f.hier, params: '[]', canvas: '' }), write: (t, k, v, old) => { f.writes.push([t, k, v, old]); f.vals[t + k] = v; },
         clear: (t, s) => { f.cleared.push(t + s); f.mods[t][W.DEV_SLOTS.indexOf(s)] = ''; }, level: (m) => [+m, m + 'dB'], setLevel: (t, v) => { f.level[t] = v; return String(v); },
         session: (t) => ({ exist: t === 2 ? 0b100000001 : 0, playing: -1, queued: -1 }), favs: () => f.favs,
@@ -50,6 +50,15 @@ export async function run() {
     eq('no star for a bad key', [op('favSet', { module: '../x', key: '|3|B', on: true }), op('favSet', { module: 'obxd', key: 'Bass', on: true })].join(), 'bad op,bad op');
     f.saves = false; eq('a star that is not saved says so', op('favSet', { module: 'obxd', key: '|4|B', on: true }), 'could not save the favourites');
     eq('opening a Set', [W.devOp(ctx, { op: 'setOpen', set: 'u2', onBar: true }), W.devOp(ctx, { op: 'setOpen', set: '' }), f.opened.join()].join(), ',bad op,u2true');
+    /* A dense page shows over a hundred knobs; the host refuses a read of more than 64 keys, on the audio thread. */
+    const many = Array.from({ length: 150 }, (_, i) => 'synth:k' + i);
+    for (const k of many) f.vals['2' + k] = '1';
+    f.most = 0; op('devWatch', { keys: many.slice(0, 90) }); op('devWatch', { keys: many.slice(90), add: true });
+    eq('150 knobs in two ops: all known at once', many.filter((k) => f.docs[4].v[k] === '1').length, 150);
+    f.vals['2synth:k120'] = '2'; ticks(12); eq('one of them turned on the Move shows in half a second', f.docs[4].v['synth:k120'], '2');
+    f.vals['2synth:k120'] = '3'; ticks(3); eq('and then follows at every look', f.docs[4].v['synth:k120'], '3');
+    ok(`no read is larger than 32 keys (${f.most})`, f.most <= 32);
+    eq('too many', op('devWatch', { keys: Array.from({ length: 193 }, (_, i) => 'synth:x' + i) }), 'bad op');
     ticks(3700); f.reads = 0; ticks(100);
     eq('a page that is gone costs nothing', [f.reads, W.devSnap(ctx)].join(), '0,');
 }

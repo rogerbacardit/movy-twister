@@ -1843,8 +1843,11 @@ its volume. **M** mutes and **S** solos. An empty track offers you a synth.
 **MINE** (your own), then the module's groups. Tap one to load it. Use the menu
 and the search box to find one. Some modules have no list; they are used with their knobs.
 
-**Devices (right).** MIDI FX, SYNTH, FX 1 and FX 2, each with its eight knobs in one
-row, drawn as the Move draws them. Tap a device to open its pages and see its presets.
+**Devices (right).** MIDI FX, SYNTH, FX 1 and FX 2, with their knobs drawn as the Move draws
+them. The large card shows as many of a device's pages at once as fit, each under its name; tabs
+appear only when there are more. The other devices share the row below with their main knobs, and
+**+3** there means three more. Tap one to see its presets, and all its knobs in the large card if
+they do not fit below. A dashed **+** is an empty place.
 
 - Drag a knob up or right for more, down or left for less; hold Shift for fine steps.
 - Tap a switch to flip it, a button to fire it, or a list to choose from it.

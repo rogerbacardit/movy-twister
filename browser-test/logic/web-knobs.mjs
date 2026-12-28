@@ -44,7 +44,7 @@ export async function run() {
     const mine = new Uint8Array(128 * 64), was = globalThis.fill_rect;
     const fill = (x, y, w, h, c) => { for (let j = Math.max(0, y | 0); j < Math.min(64, y + h); j++) for (let i = Math.max(0, x | 0); i < Math.min(128, x + w); i++) mine[j * 128 + i] = c ? 1 : 0; };
     let pages = 0, mods = 0, pairs = 0;
-    const differ = [], stuck = [], wait = (x, n) => { for (let i = 0; i < n; i++) x.tick(); };
+    const differ = [], stuck = [], loose = [], wait = (x, n) => { for (let i = 0; i < n; i++) x.tick(); };
     /* The page is sent the contract as movy reads it (web-dev-bind.ts), its own additions included. */
     const device = (a, port) => {
         const hier = createPageHierarchy(port, (k) => 'synth:' + k, { get: a.get, warm() {} }, 'synth').raw();
@@ -67,10 +67,21 @@ export async function run() {
             wait(p, 40);
             mine.fill(0); globalThis.fill_rect = fill;
             p.render('');
-            d.draw(new Uint8ClampedArray(KNOBS.STRIP_W * KNOBS.STRIP_H * 4), [255, 255, 255]);
+            d.paint();
             const web = d.frame();
             pages++;
             if (mine.some((v, i) => v !== web[i])) differ.push(m.id + '/' + name + state);
+        }
+        /* The page puts cells where they fit: what it is told to keep together must be all of it. */
+        for (const page of d.layout()) {
+            d.goTo(page.at); d.paint();
+            const keys = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => d.cell(i)?.key).filter(Boolean), told = page.units.flatMap((u) => u.keys);
+            if (keys.join() !== told.join() || page.units.some((u) => (u.i & 3) + u.n > 4)) loose.push(m.id + '/' + page.name);
+            for (const u of page.units) {
+                const w = u.n * KNOBS.CELL_W, img = new Uint8ClampedArray(w * KNOBS.CELL_H * 4), x0 = (u.i & 3) * 32, y0 = KNOBS.ROW_Y[u.i >> 2];
+                d.copy(img, u.i, u.n, [1, 2, 3]);
+                for (let y = 0; y < KNOBS.CELL_H; y++) for (let x = 0; x < w; x++) if ((y0 + y < 57 && d.frame()[(y0 + y) * 128 + x0 + x] ? 255 : 0) !== img[(y * w + x) * 4 + 3]) { loose.push(m.id + '/' + page.name + ' copy'); x = w; y = 99; }
+            }
         }
         return d.pages().length;
     };
@@ -102,6 +113,7 @@ export async function run() {
     } finally { globalThis.fill_rect = was; }
     ok(`the fleet was compared (${mods} modules, ${pages} pages)`, mods > 60 && pages > 1000);
     eq('every page is the Move\'s, pixel by pixel', differ.slice(0, 12).join(' '), '');
+    eq('its cells are copied whole, and none is lost', loose.slice(0, 12).join(' '), '');
     ok(`there are two-valued controls to tap (${pairs})`, pairs > 60);
     eq('a tap swaps each, and a second one swaps it back', stuck.slice(0, 12).join(' '), '');
 }
