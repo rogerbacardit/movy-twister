@@ -375,6 +375,8 @@ await esbuild.build({
         resolve(root, 'src/renderer/brain-view.ts'),
         /* A track's MIDI IN and its track menu, driven by midi-in.mjs. */
         resolve(root, 'src/track/midi-in.ts'),
+        /* Its USB OUT channel, the menu's other row. */
+        resolve(root, 'src/track/usb-out.ts'),
         resolve(root, 'src/seq/track-menu.ts'),
         resolve(root, 'src/track/chain-persist.ts'),
         resolve(root, 'src/track/chains-file.ts'),

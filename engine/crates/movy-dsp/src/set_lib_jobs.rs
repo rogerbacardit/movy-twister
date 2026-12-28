@@ -109,7 +109,7 @@ impl LibState {
                 (String::new(), err)
             }
             LibCmd::New(name) => {
-                let id = self.files.create(&mut self.lib, &name, now);
+                let id = self.files.create_from_template(&mut self.lib, store, &name, now);
                 (id, self.persist())
             }
             LibCmd::Dup(src, name) => match self.files.dup(&mut self.lib, store, &src, &name, now) {

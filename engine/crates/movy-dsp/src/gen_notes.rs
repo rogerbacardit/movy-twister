@@ -34,6 +34,11 @@ impl TickScope {
     }
 }
 
+/// The chain whose timers run on this thread, `usize::MAX` for none.
+pub(crate) fn ticking() -> usize {
+    TICKING.with(|c| c.get())
+}
+
 impl Drop for TickScope {
     fn drop(&mut self) {
         TICKING.with(|c| c.set(usize::MAX));
@@ -65,7 +70,7 @@ impl GenNotes {
         if status >> 4 != cin || note > 127 {
             return false;
         }
-        let chain = match TICKING.with(|c| c.get()) {
+        let chain = match ticking() {
             usize::MAX => crate::midi_out::current_chain(),
             c => c,
         };

@@ -1794,7 +1794,7 @@ impl Engine {
 
     /// Follow is automatic (design §7 Phase 3): engaged while we play and
     /// Move's transport runs.
-    fn follow_active(&self) -> bool {
+    pub fn follow_active(&self) -> bool {
         self.playing && self.ext_running
     }
 

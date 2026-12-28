@@ -198,6 +198,17 @@ impl ChainHost {
                        can lose up to ~0.5s of notes");
         }
 
+        /* movy's own addition to the chain host (engine/chain-host-patches). */
+        let tap = CString::new("chain_set_note_tap").unwrap();
+        let t = unsafe { dlsym(handle, tap.as_ptr()) };
+        if t.is_null() {
+            host::log("chain host exports no note tap — USB OUT sends notes from before the MIDI FX");
+        } else {
+            type SetTap = unsafe extern "C" fn(unsafe extern "C" fn(*const u8, c_int));
+            unsafe { core::mem::transmute::<*mut c_void, SetTap>(t)(crate::usb_out::note_tap) };
+        }
+        crate::usb_out::TAP.set_hooked(!t.is_null());
+
         host::log(&format!("chain host loaded from {} (api v{})", so_path, version));
         Ok(Self { api, fx })
     }

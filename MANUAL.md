@@ -880,6 +880,24 @@ into Move's **USB-A** port and it plays the **selected track**, just like the pa
 - Nothing else is used yet. Other CCs, aftertouch and clock are ignored, and
   there is no custom CC mapping.
 
+### USB OUT: record all 16 tracks in a DAW
+
+Every track sends its notes to a computer over **USB-C**, each on the MIDI channel
+with its own number: track 1 on channel 1, up to track 16 on channel 16. In Ableton
+Live they arrive on **Ableton Move (Standalone Port)**.
+
+- **What you hear is what is sent.** The notes leave after the track's MIDI FX, so
+  chords and arpeggios are recorded as they sound, whatever the module. A track with
+  nothing loaded sends its notes too. A muted track sends nothing.
+- **Shift + track button** opens the track menu. **Knob 2** turns USB OUT: **OFF** or a
+  channel. The setting belongs to the machine, not the Set, so every Set has it.
+- **Clock and Start/Stop go out too**, while any track is on, so the DAW can follow
+  Movy's tempo. Not while Movy is itself following an external clock.
+- The USB output of ChordGen, RithmGen and the USB Out module is ignored on a track
+  that is on, or every note would arrive twice. Turn USB OUT off to use theirs.
+- **USB-A gets the same notes.** Move has one external MIDI output for both ports.
+- Notes only: no knob moves, mod wheel or pitch bend.
+
 ### External knob controller (Midi Fighter Twister)
 
 A factory-default **Midi Fighter Twister** on the USB-A port (a powered hub is
@@ -1633,7 +1651,7 @@ the room), and the **dot** marks the Set that is open.
 | Control | Action |
 | --- | --- |
 | **Jog** | Move the cursor. **Shift + jog** jumps eight rows. |
-| **Jog click on [NEW]** | Make a new, empty Set named for today (`2026-10-10_01`, `_02`, …) and open it. |
+| **Jog click on [NEW]** | Make a new, empty Set named for today (`2026-10-10_01`, `_02`, …) and open it. If there is a Set named **PLANTILLA**, the new one starts as a copy of it, clips included. |
 | **Jog click on a Set** | Open it. The page closes and the Set loads. |
 | **Capture** | Rename the Set under the cursor, with Schwung's on-screen keyboard. A Set still named for its date opens the keyboard on a suggested name instead (*Velvet Echo*, *Paper Moon*, …), never one another Set already has: **OK** keeps it, or edit it first. **Back** leaves the name as it was. |
 | **Copy** | Duplicate the Set under the cursor as "*name* Copy". The copy carries the Set as it is right now, not its backups. |

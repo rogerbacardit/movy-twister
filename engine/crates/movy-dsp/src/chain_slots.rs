@@ -25,6 +25,7 @@ use crate::auto_lane::{LaneTarget, ValBuf, AUTO_LANES};
 use crate::mixer::{mix_into, TrackMix};
 use crate::send_bus::{SendBuses, SEND_BUSES};
 use crate::track_meter::{stereo_peaks, TrackMeter};
+use crate::usb_out::{MidiScope, TAP};
 use crate::render_plan::{worth_fanning_out, Planner};
 use crate::render_pool::{drain_voices, Pre, RenderPool, Tap, Task, VoiceTask, MAX_TAPS, NO_TAPS};
 use crate::voice_send::{VoiceSends, VOICE_SENDS};
@@ -126,6 +127,8 @@ pub struct ChainSlots {
     /// is a send no save can record, which is how every send FX stayed out of
     /// every Set file (plans/2026-09-15-send-persist-not-saved.md).
     desired: Vec<Vec<(String, String)>>,
+    /// See `take_replaced`.
+    pub(crate) replaced: u32,
     /// One output buffer per chain, not one shared buffer: two chains rendering
     /// concurrently need somewhere disjoint to write, and the mix has to happen
     /// after the join anyway. 12 x 512 bytes.
@@ -279,6 +282,7 @@ impl ChainSlots {
             mixes: vec![TrackMix::default(); MOVY_CHAINS],
             queue: LoadQueue::new(),
             desired: vec![Vec::new(); DOC_SLOTS],
+            replaced: 0,
             scratch: vec![vec![0i16; SCRATCH_SAMPLES]; MOVY_CHAINS],
             pin: PinPolicy::new(RENDER_SLOTS),
             host_failed: false,
@@ -432,6 +436,9 @@ impl ChainSlots {
          * lives on this path: a module can arrive from a browser load, an undo,
          * or a remote param write the UI never saw, and all of them have to be
          * in the set the next save writes down. */
+        if slot < MOVY_CHAINS {
+            self.replaced |= 1 << slot;
+        }
         let at = self.desired[slot].iter().position(|(c, _)| c == component);
         match (at, module.is_empty()) {
             // The empty string is schwung's teardown value: not a module.
@@ -1206,9 +1213,27 @@ impl ChainSlots {
             return;
         }
         self.idle.wake(slot);
-        if let Some(inst) = self.slots[slot].as_mut() {
-            inst.on_midi(msg, source);
+        /* USB OUT hears what leaves the MIDI FX. With no chain, or a chain host
+         * without the tap, what goes in is all there is. */
+        let Some(inst) = self.slots[slot].as_mut() else {
+            TAP.offer(slot, msg);
+            return;
+        };
+        let scope = MidiScope::enter(slot);
+        inst.on_midi(msg, source);
+        drop(scope);
+        if !TAP.hooked() {
+            TAP.offer(slot, msg);
         }
+    }
+
+    pub fn muted(&self, slot: usize) -> bool {
+        self.mixes.get(slot).is_some_and(|m| m.muted)
+    }
+
+    /// Chains whose modules changed since the last call, a bit per slot.
+    pub fn take_replaced(&mut self) -> u32 {
+        core::mem::take(&mut self.replaced)
     }
 
     /// One system realtime byte (0xFA / 0xFB / 0xF8 / 0xFC) to EVERY loaded
@@ -1228,6 +1253,7 @@ impl ChainSlots {
         let wake = status == 0xFA || status == 0xFB;
         for slot in 0..MOVY_CHAINS {
             if let Some(inst) = self.slots[slot].as_mut() {
+                let _scope = MidiScope::enter(slot);   // a clock-driven MIDI FX plays from here
                 inst.on_midi(&msg, MOVE_MIDI_SOURCE_EXTERNAL);
                 if wake {
                     self.idle.wake(slot);

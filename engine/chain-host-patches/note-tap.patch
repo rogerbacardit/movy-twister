@@ -1,0 +1,34 @@
+--- a/src/modules/chain/dsp/chain_midi.c
++++ b/src/modules/chain/dsp/chain_midi.c
+@@ -276,6 +276,15 @@
+     inst->midi_fx_count = 0;
+ }
+ 
++/* movy: every note that leaves the MIDI FX, whether or not a synth is loaded to
++ * hear it. movy sends them to a computer (engine/crates/movy-dsp/src/usb_out.rs). */
++static void (*g_note_tap)(const uint8_t *msg, int len);
++__attribute__((visibility("default")))
++void chain_set_note_tap(void (*cb)(const uint8_t *msg, int len)) { g_note_tap = cb; }
++static inline void note_tap(const uint8_t *msg, int len) {
++    if (g_note_tap && chain_midi_is_note(msg, len)) g_note_tap(msg, len);
++}
++
+ /* Process MIDI through all loaded MIDI FX modules */
+ static int v2_process_midi_fx(chain_instance_t *inst,
+                               const uint8_t *in_msg, int in_len,
+@@ -428,6 +437,7 @@
+ 
+         /* Send generated messages to synth */
+         for (int i = 0; i < count; i++) {
++            note_tap(out_msgs[i], out_lens[i]);
+             if (inst->synth_plugin_v2 && inst->synth_instance && inst->synth_plugin_v2->on_midi) {
+                 /* Traced separately from the v2_on_midi path: a MIDI FX can
+                  * emit here instead of there (impressive-chords queues all but
+@@ -798,6 +808,7 @@
+ 
+     /* Send processed messages to synth */
+     for (int i = 0; i < out_count; i++) {
++        note_tap(out_msgs[i], out_lens[i]);
+         if (inst->synth_plugin_v2 && inst->synth_instance && inst->synth_plugin_v2->on_midi) {
+             if (trace) chain_midi_trace(inst, "  -> synth", out_msgs[i], out_lens[i], -1, 0);
+             chain_record_synth_note(inst, out_msgs[i], out_lens[i]);

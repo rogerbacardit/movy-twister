@@ -16,6 +16,7 @@ mod chain_digest;
 mod chain_idle;
 mod midi_out;
 mod gen_notes;
+mod usb_out;
 mod chain_host;
 mod chain_slots;
 mod spsc;
@@ -144,7 +145,7 @@ pub(crate) fn parse_mix(val: &str) -> Option<crate::mixer::TrackMix> {
 }
 
 const DEFAULT_BPM_X100: u32 = 12000;
-const ENGINE_VERSION: &str = "0.107.0";
+const ENGINE_VERSION: &str = "0.108.0";
 
 /* Blocks between autosaves. The callback runs at ~344 Hz, so this is ~2 s —
  * flash on this device is not free and the sequencer is dirty constantly while
@@ -175,6 +176,7 @@ struct Instance {
     chains: ChainSlots,
     pads: PadRoute,
     ext: ext_route::ExtRoute,
+    usb: usb_out::UsbLedger,
     padlat: pad_latency::PadLatency,
     /* Device-test probe mailbox. The engine is only a POSTBOX here: it holds
      * the harness's question and the UI's answer, because the harness can reach
@@ -252,6 +254,7 @@ impl Instance {
             chains: ChainSlots::new(),
             pads: PadRoute::new(),
             ext: ext_route::ExtRoute::new(),
+            usb: usb_out::UsbLedger::new(),
             padlat: pad_latency::PadLatency::new(),
             probe_req: String::new(),
             probe_rsp: String::new(),
@@ -334,6 +337,12 @@ impl Instance {
                     }
                 }
             },
+            /* Each track's USB OUT channel (usb_out.rs). */
+            "usbmap" => {
+                if !usb_out::TAP.set_map(val) {
+                    host::log("usbmap: refused a malformed map");
+                }
+            }
             /* `clickdb <0..11>` — metronome boost over the default level. The
              * UI pushes it on every engine boot, since a re-dlopened engine
              * starts at the default. `clickaud` plays one accented click so
@@ -610,6 +619,13 @@ impl Instance {
                          * saver runs jobs in order, so the copy sees it).
                          * Not while chains are still being built — the engine
                          * then holds a mix, and the disk the right one. */
+                        /* A new Set copies the template's files
+                         * (set_library.rs), and the template may be the one open. */
+                        set_saver::Job::Lib(set_lib_jobs::LibCmd::New(_))
+                            if !self.set_uuid.is_empty() =>
+                        {
+                            carry = self.save_in_hand(self.set_uuid.clone(), true);
+                        }
                         set_saver::Job::Base { uuid } => {
                             if uuid.is_empty() || self.open_pending || self.chains.restoring() {
                                 refuse = true;
@@ -881,8 +897,12 @@ impl Instance {
     /// packet (CIN 0xF) to the host's external port. The engine's own ring
     /// (audio thread, `midi_out_send_audio`), so it never competes with the
     /// UI's `externalSend` queue, and a full ring just drops that tick.
+    ///
+    /// Also whenever a track sends its notes to a computer: recorded without
+    /// the clock they land off its grid. Not while following somebody else's
+    /// transport, which may be that same computer's.
     fn clock_external(&self, status: u8) {
-        if self.engine.clock_out {
+        if self.engine.clock_out || (usb_out::TAP.any_on() && !self.engine.follow_active()) {
             host_vtable::send_direct(&[0x0F, status, 0, 0], true);
         }
     }
@@ -1079,6 +1099,10 @@ impl Instance {
         self.chains.render(out_audio);
         let engine = &mut self.engine;
         gen_notes::NOTES.drain(|c, pitch, vel, on| engine.generated_note(c, pitch, vel, on));
+        let replaced = self.chains.take_replaced();
+        let chains = &self.chains;
+        self.usb.drain(&usb_out::TAP, replaced, |c| chains.muted(c),
+                       |m| host_vtable::send_direct(&m, true));
         /* The clip plays the beat now, so the module that made it is told to
          * stop — with both running, every note sounds twice. A module that
          * reports nothing never gets here; one that does ignores a key it does

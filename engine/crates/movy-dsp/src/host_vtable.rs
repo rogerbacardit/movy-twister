@@ -98,6 +98,9 @@ unsafe fn shim_send(msg: *const u8, len: c_int, external: bool) -> c_int {
     if !external && crate::gen_notes::NOTES.offer(slice) {
         return len;
     }
+    if external && crate::usb_out::TAP.swallows(slice) {
+        return len;
+    }
     if let Some(n) = QUEUE.park(slice, external) {
         return n;
     }

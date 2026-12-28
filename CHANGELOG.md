@@ -11,6 +11,15 @@ far. Earlier work is summarised in the timeline below for context.
 > sequencer engine's `ENGINE_VERSION` are tracked separately. Versions below
 > refer to the app unless noted.
 
+## [Unreleased]
+
+### Added
+
+- **USB OUT on every track.** Each track sends its notes, as they leave its MIDI FX,
+  to a computer on its own MIDI channel, with clock and Start/Stop. On by default; the
+  track menu (Shift + track button, knob 2) turns it. ENGINE 0.108.0.
+- **New Sets from a template.** A Set named PLANTILLA is what every new Set starts as.
+
 ## [0.37.0] — 2026-10-19
 
 ### Added

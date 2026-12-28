@@ -27,6 +27,9 @@ pub struct Entry {
     pub clips: u32,
 }
 
+/// The Set every new one is copied from (any case).
+pub const TEMPLATE: &str = "PLANTILLA";
+
 #[derive(Default, Debug)]
 pub struct Library {
     pub current: String,
@@ -200,21 +203,36 @@ impl LibFiles {
         id
     }
 
+    /// A new Set starts as a copy of the Set named `TEMPLATE`, when there is one.
+    /// Not a duplicate of it: no parent, so it lists as the newest Set.
+    pub fn create_from_template(&self, lib: &mut Library, store: &SetStore, name: &str, now: u64) -> String {
+        let tpl = lib.sets.iter().find(|e| e.name.eq_ignore_ascii_case(TEMPLATE))
+            .map(|e| (e.id.clone(), e.clips));
+        let id = self.create(lib, name, now);
+        if let Some((src, clips)) = tpl {
+            self.copy_files(store, &src, &id);
+            if let Some(e) = lib.find_mut(&id) { e.clips = clips; }
+        }
+        id
+    }
+
+    fn copy_files(&self, store: &SetStore, src: &str, id: &str) {
+        store.seed(id, src);
+        let ui = store.set_dir(src).join("ui-state.json");
+        if ui.exists() && ensure_dir(&store.set_dir(id)).is_ok() {
+            if let Ok(bytes) = fs::read_to_string(&ui) {
+                let _ = atomic_write(&store.set_dir(id).join("ui-state.json"), &bytes);
+            }
+        }
+    }
+
     /// The source's CURRENT files, never its history: the copy is a new Set
     /// whose versions start at its own first open. `seed` already knows which
     /// of a Set's copies is current and lands the bytes at generation 1.
     pub fn dup(&self, lib: &mut Library, store: &SetStore, src: &str, name: &str, now: u64) -> Option<String> {
         let clips = lib.find(src)?.clips;
         let id = self.new_id(lib, now);
-        store.seed(&id, src);
-        let ui = store.set_dir(src).join("ui-state.json");
-        if ui.exists() {
-            if ensure_dir(&store.set_dir(&id)).is_ok() {
-                if let Ok(bytes) = fs::read_to_string(&ui) {
-                    let _ = atomic_write(&store.set_dir(&id).join("ui-state.json"), &bytes);
-                }
-            }
-        }
+        self.copy_files(store, src, &id);
         lib.sets.push(Entry { id: id.clone(), name: clean_name(name), created: now,
                               parent: Some(src.to_string()), legacy: None, clips });
         Some(id)
@@ -325,6 +343,26 @@ pub(crate) mod tests {
         let b = f.create(&mut lib, "y", 100);
         assert_ne!(a, b, "same millisecond still gets two ids");
         assert!(!f.sets().join(&a).exists());
+    }
+
+    #[test]
+    fn a_new_set_starts_as_the_template() {
+        let f = tmp("template");
+        let store = SetStore::new(f.sets().to_str().unwrap());
+        let mut lib = Library::default();
+        let plain = f.create_from_template(&mut lib, &store, "x", 1);
+        assert!(!f.sets().join(&plain).exists(), "no template: a blank Set, no files");
+
+        let tpl = f.create(&mut lib, "Plantilla", 2);
+        store.write(&tpl, "movy1\ncl 0 0 16 0 x\n", 5, "1\n").unwrap();
+        fs::write(store.set_dir(&tpl).join("ui-state.json"), "{\"ui\":1}").unwrap();
+        lib.find_mut(&tpl).unwrap().clips = 1;
+        let id = f.create_from_template(&mut lib, &store, "2026-12-28_01", 3);
+        assert_eq!(store.read_best(&id).unwrap().payload, "movy1\ncl 0 0 16 0 x\n");
+        assert_eq!(store.read_chains(&id).as_deref(), Some("1\n"));
+        assert!(store.set_dir(&id).join("ui-state.json").exists());
+        let e = lib.find(&id).unwrap();
+        assert_eq!((e.parent.as_deref(), e.clips, e.name.as_str()), (None, 1, "2026-12-28_01"));
     }
 
     #[test]

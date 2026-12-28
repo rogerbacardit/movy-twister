@@ -19,10 +19,12 @@ export async function run() {
     const mi = await import('../../dist/esm/track/midi-in.js');
     const { serializeUiState, applyUiState } = await import('../../dist/esm/seq/ui-state.js');
     const menu = await import('../../dist/esm/seq/track-menu.js');
-    const { readPrefMidiIn } = await import('../../dist/esm/seq/prefs.js');
+    const { readPrefMidiIn, readPrefUsbOut } = await import('../../dist/esm/seq/prefs.js');
+    const uo = await import('../../dist/esm/track/usb-out.js');
+    const { trackMenuMidi } = await import('../../dist/esm/seq/track-menu-input.js');
 
     const engine = installMockEngine();
-    const reset = () => { resetSeqEngine(); resetSeqState(); resetStepRec(); resetSeqChord(); engine.reset(); mi.resetMidiIn(); };
+    const reset = () => { resetSeqEngine(); resetSeqState(); resetStepRec(); resetSeqChord(); engine.reset(); mi.resetMidiIn(); uo.resetUsbOut(); };
     const ext = (...b) => { onMidiMessageExternal(b); seqEngineTick(); };
     const lastOp = () => lastMusicalOp(engine.ops);
 
@@ -67,7 +69,7 @@ export async function run() {
     eq('above 16 stays 16', mi.trackMidiIn(6), 16);
     eq('labels', mi.midiInLabel(0) + '|' + mi.midiInLabel(16), 'SEL|CH 16');
 
-    /* The track menu (v0.37: MIDI IN is its one row): knob 1 turns it. */
+    /* The track menu: knob 1 turns MIDI IN, its first row. */
     mi.resetMidiIn();
     installMockFs({ [PREFS_PATH]: JSON.stringify({ masterVolume: 0.5 }) });
     menu.openTrackMenu(2);
@@ -81,6 +83,25 @@ export async function run() {
     mi.restoreMidiIn(readPrefMidiIn());
     eq('and it comes back from them', mi.trackMidiIn(2), 3);
     eq('the other prefs are kept', JSON.parse(globalThis.host_read_file?.(PREFS_PATH) ?? '{}').masterVolume ?? 0.5, 0.5);
+
+    /* USB OUT, the second row: on by default, each track on its own number. */
+    seqEngineTick();
+    eq('sixteen tracks, sixteen channels', engine.params.usbmap, '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16');
+    const usb = () => menu.buildTrackMenuVM().rows[1];
+    eq('its row', usb().name + '|' + usb().value + '|' + usb().selected, 'USB OUT T3|CH 3|false');
+    trackMenuMidi([0xB0, MoveKnob1 + 1, 1]);
+    eq('knob 2 turns it', usb().value + '|' + usb().selected, 'CH 4|true');
+    eq('and leaves MIDI IN alone', mi.trackMidiIn(2), 3);
+    trackMenuMidi([0xB0, MoveMainKnob, 127]);
+    eq('the jog follows the knob last turned', usb().value, 'CH 3');
+    for (let i = 0; i < 5; i++) menu.trackMenuKnob(-1, 1);
+    eq('below 1 is OFF', usb().value, 'OFF');
+    seqEngineTick();
+    eq('the engine is told', engine.params.usbmap, '1,2,0,4,5,6,7,8,9,10,11,12,13,14,15,16');
+    eq('saved in the machine prefs', readPrefUsbOut()?.[2], 0);
+    uo.restoreUsbOut([5, 'x', 99]);
+    eq('a value that is no channel is the track\'s own', [0, 1, 2, 15].map(uo.trackUsbOut).join(), '5,2,3,16');
+    resetSeqEngine(); uo.resetUsbOut();
     uninstallMockFs();
     menu.closeTrackMenu();
     eq('Back closes the menu', menu.trackMenuActive(), false);

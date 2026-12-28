@@ -83,6 +83,7 @@ impl ChainSlots {
         match target {
             Target::Track(s) => {
                 let old = self.slots[s].replace(inst);
+                self.replaced |= 1 << s;
                 self.retire(old);
                 for (c, m) in &mods {
                     self.pin.on_load(s, c, m);
@@ -124,6 +125,7 @@ impl ChainSlots {
             Target::Track(s) => {
                 self.idle.forget(s);
                 self.audible[s] = false;
+                self.replaced |= 1 << s;
                 self.slots[s].take()
             }
             Target::Bus(n) => {
