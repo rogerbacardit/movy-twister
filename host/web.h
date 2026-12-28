@@ -41,6 +41,14 @@ int web_port(void);
  * if too large). Both are short and never block on the network. */
 int web_mailbox_pop(char *op, size_t cap);
 int web_publish_snapshot(const char *json, uint32_t rev);
+/* Documents beside the snapshot (GET /api/doc/<n>), for what is too big or too lively to
+ * travel in it (the /preset page, src/brain/web-dev.ts): each is replaced whole. WEB_DOC_LIVE
+ * holds the values under the page's knobs and is announced on the event stream ("live");
+ * the snapshot says when the others changed. 0 ok, -1 bad number, too large or no memory. */
+#define WEB_DOCS 6
+#define WEB_DOC_LIVE 4
+#define WEB_DOC_MAX 262144
+int web_publish_doc(int n, const char *json);
 /* Web side (exposed for tests). */
 int web_mailbox_push(const char *op, size_t len);     /* 0 ok, -1 full/invalid */
 int web_snapshot_get(char *out, size_t cap, uint32_t *rev);  /* length, -1 none/too small */

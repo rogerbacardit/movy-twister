@@ -2,7 +2,8 @@
 # Web manager on the Mac, no Move: serves a COPY of ../sets-backup/Movy
 # (host/build/web-dev-lib, never the original) at http://127.0.0.1:7750 with a
 # fixed PIN (env WEB_DEV_PIN, default 1234). Usage: host/dev/web-dev.sh [--fresh] [--demo]
-# env WEB_DEV_PORT picks another port (default 7750).
+# env WEB_DEV_PORT picks another port (default 7750); WEB_DEV_DEMO_LIB another folder for
+# --demo, so several servers can run side by side.
 # --fresh re-copies the library (drops edits made through the web).
 # --demo  serves a generated demo library (gen-demo-lib.mjs: ~15 Sets, brains,
 #         setlists) from host/build/web-dev-demo-lib instead of sets-backup;
@@ -15,11 +16,11 @@ SRC="$REPO/../sets-backup/Movy"
 LIB="$HOST/build/web-dev-lib"
 DEMO=0; FRESH=0
 for a in "$@"; do case "$a" in --demo) DEMO=1 ;; --fresh) FRESH=1 ;; esac; done
-BIN="$HOST/build/web-dev"
+BIN="$HOST/build/web-dev${WEB_DEV_PORT:+-$WEB_DEV_PORT}"
 PIN=${WEB_DEV_PIN:-1234}
 mkdir -p "$HOST/build"
 if [ "$DEMO" = 1 ]; then
-    LIB="$HOST/build/web-dev-demo-lib"
+    LIB="${WEB_DEV_DEMO_LIB:-$HOST/build/web-dev-demo-lib}"
     node "$HERE/gen-demo-lib.mjs" "$LIB"
 else
     [ -d "$SRC/Sets" ] || { echo "missing $SRC" >&2; exit 1; }

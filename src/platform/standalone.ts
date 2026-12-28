@@ -33,6 +33,7 @@ export const standalonePlatform: Platform = {
     powerOff: () => { host_power_off(); },
     webPopOp: () => web_pop_op() ?? null,
     webPublish: (j, r) => web_publish(j, r),
+    webPublishDoc: (n, j) => web_publish_doc(n, j),
     webInfo: () => web_info() ?? null,
 
     ipcCalls: [

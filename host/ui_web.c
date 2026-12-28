@@ -26,6 +26,18 @@ static JSValue js_web_publish(JSContext *ctx, JSValueConst this_val, int argc, J
     return rc == 0 ? JS_TRUE : JS_FALSE;
 }
 
+/* web_publish_doc(n, json) -> true, or false when it is too big (web.h WEB_DOCS). */
+static JSValue js_web_publish_doc(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    int32_t n = -1;
+    if (argc < 2) return JS_FALSE;
+    JS_ToInt32(ctx, &n, argv[0]);
+    const char *s = JS_ToCString(ctx, argv[1]);
+    if (!s) { JS_FreeValue(ctx, JS_GetException(ctx)); return JS_FALSE; }
+    int rc = web_publish_doc(n, s);
+    JS_FreeCString(ctx, s);
+    return rc == 0 ? JS_TRUE : JS_FALSE;
+}
+
 /* web_info() -> "<port>|<pin>" while the web manager runs, else null (the Move screen shows it). */
 static JSValue js_web_info(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     if (!web_running()) return JS_NULL;
@@ -37,6 +49,7 @@ static JSValue js_web_info(JSContext *ctx, JSValueConst this_val, int argc, JSVa
 void globals_register_web(JSContext *ctx, JSValue g) {
     MH_FN(g, "web_pop_op", js_web_pop_op, 0);
     MH_FN(g, "web_publish", js_web_publish, 2);
+    MH_FN(g, "web_publish_doc", js_web_publish_doc, 2);
     MH_FN(g, "web_info", js_web_info, 0);
 }
 

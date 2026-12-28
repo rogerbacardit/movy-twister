@@ -1821,6 +1821,46 @@ Songs edited in the web manager show a few extras:
 
 ![Live screen with web-manager extras](docs/assets/brain_live_extras.png)
 
+### SONG and PRESET in the browser
+
+With the web manager on, `http://move.local:7750` has two views, chosen at the top:
+**SONG** (your Sets, livesets and songs) and **PRESET** (the sounds of the open Set).
+The PIN is asked once for both.
+
+In **SONG**, clicking a Set also opens it on the Move. While something plays, the
+page asks first: **OPEN ON NEXT BAR**, or **EDIT ONLY** to edit that Set and leave the
+music alone. Clicking a track under **TRACKS** shows it in PRESET.
+
+**PRESET** fits an iPad held sideways, or a computer. Everything you do there happens on the Move,
+also while playing, and what you do on the Move shows there.
+
+![The PRESET view](docs/assets/web_preset.png)
+
+**Tracks (left).** Tap a track to select it, here and on the Move. Drag across it for
+its volume. **M** mutes and **S** solos. An empty track offers you a synth.
+
+**Presets (middle).** The presets of the device you are editing: favourites first, then
+**MINE** (your own), then the module's groups. Tap one to load it. Use the menu
+and the search box to find one. Some modules have no list; they are used with their knobs.
+
+**Devices (right).** MIDI FX, SYNTH, FX 1 and FX 2, each with its eight knobs in one
+row, drawn as the Move draws them. Tap a device to open its pages and see its presets.
+
+- Drag a knob up or right for more, down or left for less; hold Shift for fine steps.
+- Tap a switch to flip it, a button to fire it, or a list to choose from it.
+- A box with an arrow, such as DR32's sample, opens on the Move only.
+- **CHANGE** replaces the device and **REMOVE** takes it out; both ask first. Above the synths
+  are the favourites of all of them: one tap loads synth and preset.
+- **EDITED** means you moved something since loading. Loading another preset drops those changes without asking.
+- **★** makes the loaded preset a favourite, the same list as on the Move. On an edited sound it asks for a name and
+  saves a new preset under **MINE**, with a star; the original is never changed. Your own presets also have **OVERWRITE** and
+  **DELETE**. Schwung lists them too, as its user presets; Movy's favourites page does not yet.
+
+**Clips (below).** The track's eight clips. Tap one to launch it, tap the playing one to stop the track.
+**COPY**, **MOVE** and **DELETE** work on the clip you tap next; moving and deleting wait for a stop.
+
+**Undo** on the Move takes back knobs, volume, mutes, sounds and clips. Deleting one of your own presets cannot be undone.
+
 ### DR32 kits from the browser
 
 With the web manager on, `http://move.local:7750/kits` lists every drum kit DR32

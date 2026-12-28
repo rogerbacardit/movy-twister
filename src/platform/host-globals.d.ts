@@ -33,4 +33,5 @@ declare function host_power_off(): void;
 /* Web manager mailbox (host/globals_web.c). */
 declare function web_pop_op(): string | null;
 declare function web_publish(json: string, rev: number): boolean;
+declare function web_publish_doc(n: number, json: string): boolean;
 declare function web_info(): string | null;   // "<port>|<pin>" while the web manager runs

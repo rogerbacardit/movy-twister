@@ -99,6 +99,29 @@ Still needing Rust: change module/preset on a track, "save as USER preset".
 `over` (effective song = base + over, needs resolving when a song is launched from a liveset), `sceneNames`,
 `color`. They are only stored and published. `effSong(base, over)` in `brain/over.ts` is the resolver to use.
 
+## Preset page (`GET /preset`, `src/brain/web-dev.ts`, `src/brain/web-own.ts`)
+
+The page is `host/web/preset.html` + `/knobs.js` (`host/web/knobs.mjs`: Schwung's pinned page code, bundled by
+`scripts/gen-web-js.mjs`) + `/catalog.js` (names, families and preset lists, `scripts/gen-web-catalog.py`).
+What is too large or changes too often for the snapshot is a DOCUMENT, `GET /api/doc/<n>` (PIN):
+- 0-3: the contract of the watched track's midi_fx1, synth, fx1, fx2: `{t,slot,mod,hier,params,canvas}`
+- 4: the watched values, `{t,v:{"synth:cutoff":"0.5"}}`; a change sends the SSE `event: live`
+- 5: the installed modules, `{synth:[ids],fx:[ids],midi:[ids]}`
+
+- `devWatch {track,keys:[<=80 "slot:param"]}`: what to read. Say it again within 3 minutes or the Move stops reading.
+- `devSet {set,track,key,v}` (a knob turn: one gesture, one undo), `devClear {set,track,slot}`
+- `trackSelect {set,track}`, `trackVol {set,track,v:0-1}` (fader travel), `trackStop {set,track}`, `transportPlay {set}`
+- `favSet {module,key:"bank|index|name",on}`: the Move's own favourites
+- `setOpen {set,onBar}`: at once when stopped; `onBar` waits for the bar while playing
+- `ownSave|ownOver|ownLoad|ownDel|ownFav {set,track,slot,module,name,on?}`: the user's presets, in
+  `/data/UserData/schwung/presets/<module>/<name>.json` (Schwung's format). A `:state` that cannot be read is never written.
+
+`snapshot.play` (always) = the transport runs. While a page watches: `snapshot.dev = {sel,play,bpm,tracks:[{m:[4 ids],p:preset,
+v:[fader,dB]}|null],clips:[[mask,playing,queued]],more:[tracks with clips above 8],w:{t,rev:[4]},favs}` and
+`snapshot.own = {list:{module:[names]},favs:{module:[names]},at:{"<track><slot>":{mod,name}}}`. A document is worth
+fetching when its `w.rev` moves.
+`soundLoad` takes `at` (`synth` by default, `midi_fx1`, `fx1`, `fx2`); `kitList`, `kitLoad` and `kitFav` take `track` (0 by default).
+
 ## Kits page (`GET /kits`, `src/brain/web-kits.ts`)
 
 `kitList {}` scans the drum kits (8 files per web tick) and keeps `snapshot.kits` alive for 5 minutes.

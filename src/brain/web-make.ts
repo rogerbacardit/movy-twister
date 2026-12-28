@@ -10,19 +10,21 @@ export const MAX_NOTES = 256;
 const TRACKS = 16, SLOTS = 32, STEPS = 256, STEP_TICKS = 24;
 const POLL = 4;                 // web ticks (~0.2 s) between looks at a loading module
 const GIVE_UP = 20 * 15;        // 15 s: the big ROM and sample modules are slow
+const AT = ['synth', 'midi_fx1', 'fx1', 'fx2'];
 
 export interface MakeCtx {
     openId(): string;
     clipExists(track: number, slot: number): boolean;
-    moduleId(track: number): string;
-    hasModule(id: string): boolean;                       // installed on this Move
-    swap(track: number, id: string): void;                // undoable
-    beforePreset(track: number): void;                    // undo point for a preset change
-    get(track: number, key: string): string | null;
-    set(track: number, key: string, value: string): void;
+    /* `at` = the chain slot: synth, midi_fx1, fx1, fx2. */
+    moduleId(track: number, at: string): string;
+    hasModule(id: string, at: string): boolean;           // installed on this Move
+    swap(track: number, id: string, at: string): void;    // undoable
+    beforePreset(track: number, at: string): void;        // undo point for a preset change
+    get(track: number, key: string, at: string): string | null;
+    set(track: number, key: string, value: string, at: string): void;
     edit(track: number, slot: number, cmds: string[]): void;   // one undoable group
     seq(cmd: string): void;
-    loaded(track: number, name: string): void;            // refresh the screen
+    loaded(track: number, name: string, at: string): void;     // refresh the screen
     muted(track: number): boolean;                        // the user's own mute, whatever the solo does
     soloed(track: number): boolean;
     toggleMute(track: number): void;                      // both undoable
@@ -30,7 +32,7 @@ export interface MakeCtx {
 }
 
 interface Preset { key: string; index: number; name?: string; nameKey?: string }
-interface Load { n: number; track: number; module: string; st: 'loading' | 'ok' | 'error'; preset?: string; error?: string }
+interface Load { n: number; track: number; at?: string; module: string; st: 'loading' | 'ok' | 'error'; preset?: string; error?: string }
 
 let load: Load | null = null, want: { preset?: Preset; left: number; sent: boolean } | null = null, count = 0;
 
@@ -67,15 +69,17 @@ export function makeOp(ctx: MakeCtx, op: any): string | null {
 }
 
 function soundLoad(ctx: MakeCtx, op: any): string | null {
-    if (want) return 'still loading the last sound';
-    const { track, module: id, preset: p } = op;
-    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || !ctx.hasModule(id)) return 'module not installed';
+    const { track, module: id, preset: p } = op, at: string = op.at ?? 'synth';
+    if (!AT.includes(at)) return 'bad slot';
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id) || !ctx.hasModule(id, at)) return 'module not installed';
     if (p !== undefined && (!p || !isKey(p.key) || !int(p.index, 0, 99999) || (p.nameKey !== undefined && !isKey(p.nameKey)))) return 'bad preset';
-    const now = ctx.moduleId(track);
+    const now = ctx.moduleId(track, at);
+    /* Trying presets one after another: the next one takes over from the one still landing. */
+    if (want && !(load && load.track === track && (load.at ?? 'synth') === at && load.module === id && now === id)) return 'still loading the last sound';
     if (now !== '' && op.replace !== true) return 'track has ' + now;
-    if (now !== id) ctx.swap(track, id);
-    else if (p) ctx.beforePreset(track);
-    load = { n: ++count, track, module: id, st: 'loading' };
+    if (now !== id) ctx.swap(track, id, at);
+    else if (p) ctx.beforePreset(track, at);
+    load = { n: ++count, track, ...(at === 'synth' ? {} : { at }), module: id, st: 'loading' };
     want = { preset: p, left: GIVE_UP, sent: false };
     return null;
 }
@@ -106,21 +110,21 @@ function clipWrite(ctx: MakeCtx, op: any): string | null {
 
 function finish(ctx: MakeCtx, preset: string | undefined, error?: string): void {
     if (load) load = { ...load, st: error ? 'error' : 'ok', ...(preset ? { preset } : {}), ...(error ? { error } : {}) };
-    if (load && !error) ctx.loaded(load.track, preset ?? load.module);
+    if (load && !error) ctx.loaded(load.track, preset ?? load.module, load.at ?? 'synth');
     want = null;
 }
 
 /** Once per web tick; free unless a sound is loading. */
 export function makeTick(ctx: MakeCtx): void {
     if (!want || !load || --want.left % POLL !== 0) return;
-    const t = load.track, p = want.preset, late = want.left <= 0;
-    if (ctx.moduleId(t) !== load.module) { if (late) finish(ctx, undefined, 'the module did not load'); return; }
+    const t = load.track, slot = load.at ?? 'synth', p = want.preset, late = want.left <= 0;
+    if (ctx.moduleId(t, slot) !== load.module) { if (late) finish(ctx, undefined, 'the module did not load'); return; }
     if (!p) { finish(ctx, undefined); return; }
-    const at = want.sent ? parseInt(ctx.get(t, p.key) ?? '', 10) : -1;
-    const name = want.sent && p.nameKey ? (ctx.get(t, p.nameKey) ?? '').trim() : '';
+    const at = want.sent ? parseInt(ctx.get(t, p.key, slot) ?? '', 10) : -1;
+    const name = want.sent && p.nameKey ? (ctx.get(t, p.nameKey, slot) ?? '').trim() : '';
     const same = !p.name || name === '' || name === p.name.trim();
     if (at === p.index && same) { finish(ctx, name || p.name); return; }
     if (late) { finish(ctx, name, at === p.index ? 'that position holds another preset' : 'the preset did not load'); return; }
     /* Not there yet: a module still reading its bank drops the write, so say it again. */
-    if (at !== p.index) { ctx.set(t, p.key, String(p.index)); want.sent = true; }
+    if (at !== p.index) { ctx.set(t, p.key, String(p.index), slot); want.sent = true; }
 }

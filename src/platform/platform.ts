@@ -54,6 +54,8 @@ export interface Platform {
     webPopOp(): string | null;
     /** Hand the host the snapshot for the browser; false = too big. */
     webPublish(json: string, rev: number): boolean;
+    /** Replace document `n` beside the snapshot (host/web.h WEB_DOCS); false = too big. */
+    webPublishDoc(n: number, json: string): boolean;
     /** "<port>|<pin>" while the web manager runs, else null. */
     webInfo(): string | null;
 

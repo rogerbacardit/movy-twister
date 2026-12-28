@@ -47,6 +47,8 @@ declare namespace std {
 
 /* QuickJS os module — available as a global on device via banner import */
 declare namespace os {
+    /** 0, or a negative errno. */
+    function remove(path: string): number;
     function readdir(path: string): [string[], number];
     function stat(path: string): [{ mode: number }, number];
 }

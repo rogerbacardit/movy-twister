@@ -12,7 +12,9 @@ const imp = (p) => import(pathToFileURL(join(esm, p)).href);
 const { brainParse, brainSerialize, emptyBrain } = await imp('brain/model.js');
 const { slParse, slSerialize } = await imp('brain/setlists.js');
 const { applyOp, snapshot, webStateNew } = await imp('brain/web-api.js');
-const { KIT_OPS, KIT_CORE, kitOp, kitsSnap, kitsTick } = await imp('brain/web-kits.js');
+const { KIT_CORE } = await imp('brain/web-kits.js');
+const { partOp, partsSnap, partsTick } = await imp('brain/web-parts.js');
+const { fakeMove } = await import('./fake-move.mjs');
 
 /* The /kits page: a fake DR32 on T1 (env WEB_DEV_T1=<module id> for another module). */
 /* env WEB_DEV_KITLIST=<json file {category:[names]}> replaces the short list (e.g. the Move's own 81 kits). */
@@ -34,7 +36,6 @@ const kitsCtx = {
 };
 
 /* The panel: 32 fake pads, focus moved by padPick (pads 17-32 empty, pad 5 a synth engine). */
-const { PAD_OPS, padOp, padSnap, padTick } = await imp('brain/web-pad.js');
 const HITS = ['Kick Lore 2', 'Snare Dry', 'Clap Wide', 'Rim', 'FM Tom', 'Hihat Closed', 'Shaker 04', 'Tom Low', 'Tom Mid', 'Tom Hi', 'Hihat Open', 'Crash', 'Ride', 'Cowbell', 'Vox Chop', 'Sub 808'];
 const wave = Array.from({ length: 128 }, (_, i) => { const a = Math.round(98 * Math.exp(-i / 34) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7)))); return `${-a},${a}`; }).join();
 const pads = Array.from({ length: 32 }, (_, i) => ({ sample: HITS[i] ? '/data/' + HITS[i] + '.wav' : '', frames: HITS[i] ? '9000' : '0', start: '0', end: '1', transpose: '0', detune: '0', choke: '0', volume: '0',
@@ -52,7 +53,6 @@ const padCtx = {
 };
 
 /* RithmGen on T1's MIDI FX, answering as its C code does (env WEB_DEV_GEN=none: no track has it). */
-const { GEN_OPS, genOp, genSnap, genTick } = await imp('brain/web-gen.js');
 const STYLES = 'french_touch industrial pop_rock_alt minimal full_bigbeat jazz_fusion bossa_nova experimental reggaeton dembow dancehall one_drop dub_steppers nyabinghi cumbia son_clave bachata afrobeats amapiano organic_house lofi trip_hop downtempo ambient_pulse ambient_drift ambient_tribal phasing dub_techno microhouse uk_garage half_time motorik'.split(' ');
 const SHORT = STYLES.map((s) => ({ reggaeton: 'RGTN', french_touch: 'FRNC' }[s] ?? s.replace(/_/g, '').slice(0, 4).toUpperCase()));
 const rg = { style: 8, density: 62, variation: 30, triplet: 0, layers: 9, swap: 0, repeat: 1, rate: 1, gate: 1, pos: 2, decay: 20, play: 1, follow: 0, seed: 7 };
@@ -88,13 +88,17 @@ function persist(before, after) {
     if (JSON.stringify(after.setlists) !== JSON.stringify(before.setlists)) atomic(slPath, slSerialize(after.setlists));
 }
 
+/* The /preset page: 16 fake tracks with real modules' contracts (fake-move.mjs). */
+const move = fakeMove({ docs: (n, json) => { process.stdout.write('DOC ' + n + ' ' + json + '\n'); return true; }, sets: ids, kits: { get: (k) => kitsCtx.get(k) } });
+const parts = { openId: move.openId, playing: move.playing, clipExists: move.clipExists, seq: move.seq, ...move, kits: kitsCtx, pad: padCtx, gen: genCtx };
+
 let lastOps = [], opSeq = 0;
 function handle(line) {
     let op = null, err = null;
     try {
         op = JSON.parse(line);
-        const r = KIT_OPS.includes(op.op) || PAD_OPS.includes(op.op) || GEN_OPS.includes(op.op) ? null : applyOp(state, op);
-        if (!r) err = GEN_OPS.includes(op.op) ? genOp(genCtx, op) : PAD_OPS.includes(op.op) ? padOp(padCtx, op) : kitOp(kitsCtx, op);
+        const part = partOp(parts, op), r = part === undefined ? applyOp(state, op) : null;
+        if (!r) err = part;
         else if (!r.ok) err = r.error ?? 'rejected';
         else { persist(state, r.state); state = r.state; }
     } catch (e) { err = op ? 'op failed: ' + e.message : 'bad json'; }
@@ -103,7 +107,7 @@ function handle(line) {
     if (err !== null) e.error = err;
     lastOps = [...lastOps, e].slice(-8); opSeq++;
 }
-const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; kitsTick(kitsCtx); const k = kitsSnap(); if (k) s.kits = k; padTick(padCtx); const p = padSnap(); if (p !== undefined) s.pad = p; genTick(genCtx); const g = genSnap(); if (g !== undefined) s.gen = g; return JSON.stringify(s); };
+const snap = () => { partsTick(parts); const s = snapshot(state); partsSnap(parts, s); s.lastOps = lastOps; s.opSeq = opSeq; s.open = move.openId(); return JSON.stringify(s); };
 
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {

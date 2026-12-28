@@ -197,6 +197,25 @@ static void test_integration(const char *root) {
     CHECK(web_publish_snapshot("{\"songs\":[]}", 1) == 0);
     CHECK(get(port, "/api/state", pin, out, sizeof out, &b) == 200 && !strcmp(b, "{\"songs\":[]}"));
 
+    /* the /preset page: its files, and the documents beside the snapshot */
+    CHECK(get(port, "/preset", NULL, out, sizeof out, &b) == 200 && strstr(b, "/knobs.js") && strstr(b, "/catalog.js"));
+    CHECK(get(port, "/knobs.js", NULL, out, sizeof out, &b) == 200 && strstr(out, "gzip") && strstr(out, "javascript"));
+    CHECK(get(port, "/catalog.js", NULL, out, sizeof out, &b) == 200 && strstr(out, "gzip"));
+    CHECK(get(port, "/api/doc/4", NULL, out, sizeof out, &b) == 401);
+    CHECK(get(port, "/api/doc/4", pin, out, sizeof out, &b) == 404);
+    CHECK(web_publish_doc(4, "{\"t\":2}") == 0 && web_publish_doc(4, "{\"t\":3}") == 0);
+    CHECK(get(port, "/api/doc/4", pin, out, sizeof out, &b) == 200 && !strcmp(b, "{\"t\":3}"));
+    CHECK(get(port, "/api/doc/6", pin, out, sizeof out, &b) == 404 && get(port, "/api/doc/x", pin, out, sizeof out, &b) == 404);
+    CHECK(web_publish_doc(6, "{}") == -1 && web_publish_doc(-1, "{}") == -1 && web_publish_doc(0, NULL) == -1);
+    {
+        char *big = malloc(WEB_DOC_MAX + 2);
+        memset(big, 'a', WEB_DOC_MAX + 1); big[WEB_DOC_MAX + 1] = '\0';
+        CHECK(web_publish_doc(0, big) == -1);
+        big[WEB_DOC_MAX] = '\0';
+        CHECK(web_publish_doc(0, big) == 0 && get(port, "/api/doc/0", pin, out, sizeof out, &b) == 200 && strlen(b) == WEB_DOC_MAX);
+        free(big);
+    }
+
     /* POST /api/op */
     char r[1024], body[] = "{\"op\":\"songName\",\"v\":\"A\"}";
     snprintf(r, sizeof r, "POST /api/op HTTP/1.1\r\nX-Pin: %s\r\nContent-Length: %zu\r\n\r\n%s", pin, strlen(body), body);

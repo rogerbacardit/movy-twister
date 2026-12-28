@@ -18,9 +18,13 @@ open Set. PRESET is designed for an iPad in landscape, mostly for preparing soun
   2. **Presets** of the selected device: a quiet, narrow text list (220 px), not big buttons (user, 2026-12-28).
      Favourites first, then `MINE`, then groups or banks, their colour only a dot; a filter menu and search. A tap
      loads at once, also while playing. Only favourites carry a star in the list; there is no starring from the list.
-  3. **Editor**: MIDI FX, SYNTH, FX 1, FX 2 stacked, each with its 8 main knobs in ONE row: the same small
-     knob everywhere, drawn on the card with no black box behind it (user, 2026-12-28). Tapping one opens all its pages and
-     makes column 2 show its presets. Below, the track's clips.
+  3. **Editor**, as dense as the screen allows (user, 2026-12-28; replaces "8 main knobs in ONE row"). One big card,
+     normally the synth, shows its pages one after another, each name over its knobs; tabs appear only when they do not
+     all fit, and then each tab holds several whole pages. The other slots share one rack below it, side by side, with
+     at least their main knobs; `+10` in a title counts the hidden ones, and an empty slot is a narrow `+` tile. A
+     knob that two pages share shows once per tab. Tapping a module makes column 2 show its presets, and gives it the
+     big card if it does not fit whole in the rack. The same small knob everywhere, drawn on the card with no black
+     box behind it. Below, the track's clips.
 - **Changing a device**: a browser by family with the classic equivalent (`docs/modulos`), installed modules only, and
   the favourites of every synth on top (one tap loads synth and preset). Confirm when the slot already holds something.
 - **The star button is in the editor.** Untouched preset: marks it as a favourite. Edited: asks for a name, saves a NEW
@@ -35,11 +39,10 @@ open Set. PRESET is designed for an iPad in landscape, mostly for preparing soun
 LFO, sends, master FX, note editing, own presets in the Move's favourites page (Mute + Capture).
 
 ## Known facts and gaps
-- `soundLoad` (`web-make.ts`) already loads a synth and preset on any track; the Brain page's `NOEDIT` text is out of date.
-- Kits and the DR32 pad panel are wired to track 1 only (`web-bind.ts`).
+- `soundLoad` (`web-make.ts`) loads a synth or an effect, and its preset, on any track.
+- The DR32 pad panel of `/kits` is wired to track 1 only (`web-bind.ts`); kits load on any track since step 2.
 - About 17 synths (Plaits, Forge, Fizzik…) and several effects have known preset names but no verified way to load them
   by index. They start with knobs only; their list is added once loading works.
-- Opening a Set needs a new web op; the engine already takes `set open <uuid> bar`.
 
 ## Order
 1. Mockup of PRESET with demo data: `plans/web-manager/preset/`. One page, changed in place, no v2/v3.
@@ -47,3 +50,11 @@ LFO, sends, master FX, note editing, own presets in the Move's favourites page (
 3. MIDI FX and effects; changing a device.
 4. Clips and own presets.
 5. Opening Sets from the web.
+
+## Status
+2026-12-28: steps 1 to 5 built, tested against a stand-in Move (`host/dev/web-dev.sh --demo`). Still to do: a check of every
+control on the real Move, and the fourth column the user has in mind (about 200 px are free on an iPad).
+
+How the knobs are the Move's: the page runs Schwung's pinned planner and drawing (`host/web/knobs.mjs`) over the contract
+movy reads, with movy's own visibility rule. `browser-test/logic/web-knobs.mjs` compares every page of every module in
+Schwung's fleet capture with movy's, pixel by pixel, before and after flipping each switch.

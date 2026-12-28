@@ -18,7 +18,8 @@ const GIVE_UP = 20 * 8;           // 8 s for the module to answer / load
 const MAX_DEPTH = 8;
 
 export interface KitsCtx {
-    get(key: string): string | null;            // params of track 1's synth
+    use?(track: number): void;                  // which track the rest is about (0 until told)
+    get(key: string): string | null;            // params of that track's synth
     set(key: string, value: string): void;
     moduleId(): string;
     readdir(path: string): string[];            // [] when it cannot be read
@@ -35,13 +36,13 @@ interface Load { n: number; key: string; st: 'loading' | 'ok' | 'error'; error?:
 
 let lists: { [cat: string]: Kit[] } = {}, next: { [cat: string]: Kit[] } = {};
 let todo: Todo[] = [], scanning = false, ready = false;
-let active = 0, tick = 0;
+let active = 0, tick = 0, track = 0;
 let t1 = { mod: '', kit: '' };
 let banks: string[] = [], favKeys: string[] = [];     // DR32's category order; the starred "Category/Name"s
 let load: Load | null = null, want: { cat: string; kit: Kit; sent: boolean; left: number } | null = null;
 
 export function kitsReset(): void {
-    lists = {}; next = {}; todo = []; scanning = ready = false; active = tick = 0;
+    lists = {}; next = {}; todo = []; scanning = ready = false; active = tick = track = 0;
     t1 = { mod: '', kit: '' }; load = null; want = null; banks = []; favKeys = [];
 }
 
@@ -102,7 +103,7 @@ const favsOf = (ctx: KitsCtx, cat: string, name: string): string[] => ctx.favs()
 function setFav(ctx: KitsCtx, cat: string, kit: Kit, on: boolean): string | null {
     const now = favsOf(ctx, cat, kit.name);
     if (on === now.length > 0) return null;
-    if (on && !banks.includes(cat)) return t1.mod === 'dr32' ? 'DR32 does not list it yet: reload the module' : 'T1 has no DR32';
+    if (on && !banks.includes(cat)) return t1.mod === 'dr32' ? 'DR32 does not list it yet: reload the module' : `T${track + 1} has no DR32`;
     const keys = on ? [banks.indexOf(cat) + '|' + lists[cat].indexOf(kit) + '|' + kit.name] : now;
     const ok = keys.map((k) => ctx.favToggle(k)).every(Boolean);
     look(ctx);
@@ -125,6 +126,10 @@ const look = (ctx: KitsCtx): void => {
 /** Run one op; an error text or null. A load goes on in kitsTick: its result is `kits.load`. */
 export function kitOp(ctx: KitsCtx, op: any): string | null {
     active = ACTIVE;
+    const t = op.track ?? 0;                    // the /kits page says none: it is about track 1
+    if (![...Array(16).keys()].includes(t)) return 'bad op';
+    if (t !== track && want) return 'still loading the last kit';
+    if (t !== track) { track = t; banks = []; ctx.use?.(t); }
     if (op.op === 'kitList') {
         if (!scanning) scanStart(ctx);
         banks = [];         // a reloaded module may order its categories anew
@@ -135,7 +140,7 @@ export function kitOp(ctx: KitsCtx, op: any): string | null {
     if (!kit) return 'no such kit';
     look(ctx);
     if (op.op === 'kitFav') return typeof op.on === 'boolean' ? setFav(ctx, op.cat, kit, op.on) : 'bad op';
-    if (t1.mod !== 'dr32') return 'T1 has no DR32';
+    if (t1.mod !== 'dr32') return `T${track + 1} has no DR32`;
     want = { cat: op.cat, kit, sent: false, left: GIVE_UP };
     load = { n: (load?.n ?? 0) + 1, key: op.cat + '/' + kit.name, st: 'loading' };
     return null;
@@ -164,7 +169,7 @@ function choose(ctx: KitsCtx, cat: number, kit: Kit, guess: number): boolean {
 
 function loadTick(ctx: KitsCtx): void {
     if (!want) return;
-    if (ctx.moduleId() !== 'dr32') { finish(ctx, 'T1 has no DR32'); return; }
+    if (ctx.moduleId() !== 'dr32') { finish(ctx, `T${track + 1} has no DR32`); return; }
     if (--want.left <= 0) { finish(ctx, 'DR32 did not load it'); return; }
     if (want.sent) {
         if (want.left % 3 === 0 && ctx.get('kit') === want.kit.path) finish(ctx);
@@ -190,5 +195,5 @@ export function kitsSnap(): object | undefined {
     if (active <= 0) return undefined;
     const list: { [cat: string]: string[] } = {};
     for (const c of Object.keys(lists)) list[c] = lists[c].map((k) => k.name);
-    return { ready, list, t1, favs: favKeys, ...(load ? { load } : {}) };
+    return { ready, list, t1, favs: favKeys, ...(track ? { track } : {}), ...(load ? { load } : {}) };
 }

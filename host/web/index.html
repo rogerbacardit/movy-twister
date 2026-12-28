@@ -16,12 +16,15 @@ body{display:flex;flex-direction:column;overflow:hidden}
 :root{--ac:var(--sc);--sc:#4dd2ff}
 /* ---- header ---- */
 header{height:36px;flex:none;display:flex;align-items:center;gap:20px;padding:0 16px;border-bottom:1px solid #222;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#ddd}
-header .sp{flex:1}
+header .hsp{flex:1}
 .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#e44;margin-right:6px}
 .dot.ok{background:#fff;box-shadow:0 0 6px #fff}.dot.wait{background:#ffa31a}
 .mut{color:#999;font-weight:500;letter-spacing:.06em}
 .pill{border:1px solid #333;border-radius:6px;padding:4px 8px;background:none;color:#ddd;font:inherit;letter-spacing:inherit}
 button.pill{cursor:pointer}
+.vsel{display:flex;border:1px solid #333;border-radius:6px;overflow:hidden}
+.vsel a{padding:5px 18px;color:#ddd;text-decoration:none}.vsel a:hover{background:#1c1c20}.vsel a[aria-current]{background:#2ee6c5;color:#000}
+.vsel a:focus-visible{outline:2px solid #2ee6c5;outline-offset:-2px}
 .pill.on{background:#eee;color:#000;border-color:#eee}
 .pill.on#pillset{background:var(--sc);border-color:var(--sc);color:#000}
 /* ---- layout: SETS 292 | LIVESET 340 | SONG rest ---- */
@@ -144,7 +147,7 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 .cfm p{margin:0 0 16px;font:500 11px/1.5 ui-monospace,Menlo,monospace;color:#9a9aa2;overflow-wrap:anywhere}.cfm p b{color:#fff}
 .cfm .cbt{display:flex;gap:8px;justify-content:flex-end}
 .cfm button{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.06em;padding:7px 14px;border-radius:6px;border:1px solid #34343a;background:#1c1c20;color:#ccc;cursor:pointer}
-.cfm button:hover{background:#26262b;color:#fff}.cfm button.dg{background:#ff4d4d;border-color:#ff4d4d;color:#000}.cfm button.dg:hover{background:#ff6b6b}
+.cfm button:hover{background:#26262b;color:#fff}.cfm button.dg{background:#ff4d4d;border-color:#ff4d4d;color:#000}.cfm button.dg:hover{background:#ff6b6b}.cfm button.go{background:#2ee6c5;border-color:#2ee6c5;color:#000}.cfm button.go:hover{background:#5cf0d6}
 /* ---- SONG column skeleton ---- */
 .col.songcol{padding:0;overflow:hidden;min-width:0}
 .songcol>.shead{flex:none;position:relative;z-index:2;background:#000;padding:8px 12px 8px;border-bottom:1px solid #2a2a30;box-shadow:0 10px 14px -6px #000a}
@@ -298,11 +301,11 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 .tb.SYNTH{color:#a99bff;border-color:#a99bff55;background:#a99bff12}.tb.DRUM{color:#ffa31a;border-color:#ffa31a55;background:#ffa31a12}.tb.SOUND{color:#2ee6c5;border-color:#2ee6c555;background:#2ee6c512}
 .tr button{font:600 11px ui-monospace,Menlo,monospace;background:none;border:1px solid transparent;border-radius:4px;color:#ddd;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tr button:disabled{cursor:not-allowed;opacity:.85}
-.tr .tm{width:104px;flex:none}.tr .tp{flex:1;color:#bbb}.tr .ta{flex:1;color:#666;font-weight:500}
+.tr{cursor:pointer}.tr:hover{background:#1a1a1e}.tr .tm{width:104px;flex:none}.tr .tp{flex:1;color:#bbb}.tr .ta{flex:1;color:#666;font-weight:500}
 .to{display:inline-flex;align-items:center;flex:none;font:700 8px ui-monospace,Menlo,monospace;letter-spacing:.08em;white-space:nowrap;color:#666;width:56px;justify-content:flex-end}
 .to.u{color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 45%,transparent);border-radius:3px;padding:1px 4px;width:auto}
 .to.q{color:#555}
-.sfoot .th .sv{margin-left:auto;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#777;background:none;border:1px solid #2a2a30;border-radius:4px;padding:2px 8px;cursor:not-allowed;opacity:.6}
+
 @media (max-width:1529px){.tr .tm{width:84px}.to{width:auto}}
 /* clip popup footer: drag handle (.mid out of the page) + delete (needs an engine command) */
 #tip .ft{margin-top:5px;display:flex;justify-content:space-between;align-items:center}
@@ -335,11 +338,14 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 #pinerr{color:#f77;font:600 11px ui-monospace,Menlo,monospace;min-height:14px}
 </style></head><body>
 <header>
-  <span>MOVY BRAIN · WEB MANAGER</span>
+  <span>MOVY</span>
   <span class="mut"><i class="dot" id="cdot"></i><span id="ctxt">connecting</span></span>
   <button class="pill mut" id="logout" title="Forget the PIN">PIN ●●●●</button>
   <span class="pill on" id="pillset" style="display:none"></span>
-  <span class="sp"></span><span class="mut">EDITS PUSH LIVE</span>
+  <span class="mut" id="openset" title="The Set open on the Move"></span>
+  <span class="hsp"></span>
+  <nav class="vsel" aria-label="View"><a aria-current="page">SONG</a><a href="/preset">PRESET</a></nav>
+  <span class="hsp"></span><span class="mut">EDITS PUSH LIVE</span>
 </header>
 <main>
 <section class="col lib" id="cLib">
@@ -399,8 +405,9 @@ function fill(node,kids){while(node.firstChild)node.removeChild(node.firstChild)
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function pad2(n){return n<10?'0'+n:''+n}
 function noteName(p){return NOTE[p%12]+(Math.floor(p/12)-1)}
-function store(k,v){try{if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
-function stored(k){try{return sessionStorage.getItem(k)||''}catch(e){return ''}}
+/* The PIN is shared with the PRESET view (preset.html), which keeps it as movyPin. */
+function store(k,v){try{if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v);if(k==='pin'){if(v===null)localStorage.removeItem('movyPin');else localStorage.setItem('movyPin',v)}}catch(e){}}
+function stored(k){try{return sessionStorage.getItem(k)||(k==='pin'&&localStorage.getItem('movyPin'))||''}catch(e){return ''}}
 function toast(msg,info){var t=el('div','toast'+(info?' info':''),msg);$('toasts').appendChild(t);setTimeout(function(){t.remove()},6000)}
 /* tiny event bus: later phases hook UI intents here instead of editing the render code */
 var bus={h:{},on:function(n,f){(this.h[n]=this.h[n]||[]).push(f)},emit:function(n,d){(this.h[n]||[]).forEach(function(f){f(d)})}};
@@ -583,11 +590,31 @@ function pickSet(id){
   /* phases B/C read S.sel and listen to this */
   bus.emit('set-selected',{set:id});
 }
+/* A click on a Set also opens it on the Move. While something plays the user says how: at the
+ * next bar, or not at all (EDIT ONLY: the Set is edited here and the music stays). */
+function openSet(id){
+  pickSet(id);
+  var s=S.snap;if(!s||!s.open||s.open===id)return;
+  if(!s.play){op('setOpen',{set:id,onBar:false});return}
+  ask('OPEN '+(setName(id)||'SET').toUpperCase()+'?',[document.createTextNode('The Move is playing. It can change to this Set when the bar ends, or keep playing while you edit it here.')],
+    'OPEN ON NEXT BAR',function(){op('setOpen',{set:id,onBar:true})},{no:'EDIT ONLY',go:true});
+}
+/* A track of the SONG column in the PRESET view, which works on the open Set: open it first. */
+function goPreset(id,t){
+  function go(){location.href='/preset?track='+(t+1)}
+  function open(onBar){op('setOpen',{set:id,onBar:onBar}).then(function(){
+    var n=0,k=setInterval(function(){if(S.snap&&S.snap.open===id){clearInterval(k);go()}else if(++n>100)clearInterval(k)},100)})}
+  var s=S.snap;if(!s||!s.open)return;
+  if(s.open===id)go();
+  else if(!s.play)open(false);
+  else ask('OPEN '+(setName(id)||'SET').toUpperCase()+'?',[document.createTextNode('PRESET works on the Set that is open on the Move. It is playing: open this one when the bar ends?')],'OPEN ON NEXT BAR',function(){open(true)},{go:true});
+}
 
 /* ====================================================================== render: header */
 function renderHeader(){
   var d=$('cdot');d.className='dot'+(S.conn==='on'?' ok':S.conn==='off'?'':' wait');
   $('ctxt').textContent=S.conn==='on'?'connected · '+location.host:S.conn==='retry'?'reconnecting':S.conn==='wait'?'connecting':'offline';
+  var o=S.snap&&S.snap.open&&setName(S.snap.open);$('openset').textContent=o?'OPEN: '+o.toUpperCase():'';
   var p=$('pillset'),on=Date.now()<S.editUntil;
   p.style.display=on?'':'none';
   if(on){var n=S.sel.set&&setName(S.sel.set);p.textContent='EDITING ON THE MOVE'+(n?' · SET: '+n.toUpperCase():'')}
@@ -606,7 +633,7 @@ function renderSets(){
       (function(id,nm){
         i.style.setProperty('--sc',setColor(id));i.title=l[k].name;dragSet(i,id,nm);
         if(id===sel)i.classList.add('on');
-        i.onclick=function(){pickSet(id)};
+        i.onclick=function(){openSet(id)};
       })(l[k].id,l[k].name);
     }
     cells.push(i);
@@ -625,8 +652,8 @@ function renderSets(){
     r.appendChild(el('span','cn',s.clips));
     if(s.id===sel){r.classList.add('sel');selRow=r}
     dragSet(r,s.id,s.name);
-    r.onclick=function(){pickSet(s.id)};
-    r.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pickSet(s.id)}};
+    r.onclick=function(){openSet(s.id)};
+    r.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openSet(s.id)}};
     rows.push(r);
   });
   fill(lib,rows);lib.scrollTop=keep;
@@ -658,7 +685,7 @@ function setSetColorOp(c){
 }
 
 /* ---- track modules: chains[] from GET /api/set/<id> (engine chains.json). Unknown ids show as-is, type SYNTH ---- */
-var NOEDIT='Editing modules needs an engine command (not available yet)';
+var TOPRESET='Open this track in PRESET';
 var MODS={obxd:['OB-Xd','SYNTH','OBXD'],minijv:['MiniJV','SYNTH','MJV'],mjv:['MiniJV','SYNTH','MJV'],'8w8':['8w8 drum rack','DRUM','8w8'],surge:['Surge','SYNTH','SRG'],
   moog:['Moog','SYNTH','MOOG'],hera:['Hera','SYNTH','HERA'],chiptune:['Chiptune','SYNTH','CHIP'],'303':['TB-303','SYNTH','303'],hush1:['Hush1','SYNTH','HUSH'],
   osirus:['Osirus','SYNTH','OSI'],'model-72':['Model-72','SYNTH','M72'],sampler:['Sampler','SOUND','SMP']};
@@ -905,9 +932,10 @@ function selectSong(l,i){
 
 /* ---- confirm modal (Enter never confirms: focus starts on CANCEL, so Enter = cancel) ---- */
 var cfmBack=null;
-function ask(title,nodes,label,fn){
+/* opt: {no: text of the other button, go: true when nothing is lost (turquoise, not red)} */
+function ask(title,nodes,label,fn,opt){
   var m=$('cfm');cfmBack=document.activeElement;
-  $('cfT').textContent=title;fill($('cfP'),nodes);$('cfYes').textContent=label;
+  $('cfT').textContent=title;fill($('cfP'),nodes);$('cfYes').textContent=label;$('cfYes').className=opt&&opt.go?'go':'dg';$('cfNo').textContent=opt&&opt.no||'CANCEL';
   m.classList.add('open');$('cfNo').focus();
   function close(){m.classList.remove('open');document.removeEventListener('keydown',key,true);m.onclick=null;
     if(cfmBack&&cfmBack.focus&&document.body.contains(cfmBack))cfmBack.focus()}
@@ -1429,7 +1457,7 @@ function tlDraw(c,ovI,ovBars){
   var all=0;st.forEach(function(s){all+=s.bars});
   fill($('tlr'),[el('span',null,'0:00'),el('span',null,plu(all,'bar')+(bpm>0?' · '+mmss(secsOf(all,bpm)):''))]);
 }
-/* TRACKS footer: read-only (module + preset come from chains.json via GET /api/set/<id>). Editing needs an engine command. */
+/* TRACKS footer (module + preset come from chains.json via GET /api/set/<id>). A click opens the track in PRESET. */
 function otag(k){return k==='user'?el('span','to u','USER',{title:'USER preset'}):k==='factory'?el('span','to f','FACTORY',{title:'FACTORY preset'}):el('span','to q','?',{title:'Origin of the preset is not stored in the Set'})}
 function renderTracks(c){
   var f=c&&setFacts(c.id),g=el('div','tg2'),t,tot=0,known=0;
@@ -1441,18 +1469,18 @@ function renderTracks(c){
       r=el('div','tr');r.style.setProperty('--tc',GC[t]);
       r.appendChild(el('span','tbar'));r.appendChild(el('b','tn',t+1));
       r.appendChild(el('span','tb '+mi.t,mi.t,{title:mi.t+' module'}));
-      r.appendChild(el('button','tm',mi.n,{type:'button',disabled:'',title:NOEDIT+' · '+mi.n+(ch.fx&&ch.fx.length?' · FX: '+ch.fx.join(', '):'')}));
-      r.appendChild(el('button','tp',presetLbl(ch),{type:'button',disabled:'',title:NOEDIT+(ch.presetName?'':' · preset name is not stored in the Set')}));
+      r.appendChild(el('button','tm',mi.n,{type:'button',title:TOPRESET+' · '+mi.n+(ch.fx&&ch.fx.length?' · FX: '+ch.fx.join(', '):'')}));
+      r.appendChild(el('button','tp',presetLbl(ch),{type:'button',title:TOPRESET}));
       r.appendChild(otag(ch.origin));
     }else{
       r=el('div','tr em');r.style.setProperty('--tc',GC[t]);
       r.appendChild(el('span','tbar'));r.appendChild(el('b','tn',t+1));
-      r.appendChild(el('button','ta',c&&c.chains?'+ add module':(n?plu(n,'clip'):'—'),{type:'button',disabled:'',title:c&&c.chains?NOEDIT:''}));
+      r.appendChild(el('button','ta',c&&c.chains?'+ add module':(n?plu(n,'clip'):'—'),c?{type:'button',title:TOPRESET}:{type:'button',disabled:''}));
     }
+    if(c)(function(id,t){r.onclick=function(){goPreset(id,t)}})(c.id,t);
     g.appendChild(r);
   }
   var th=el('div','th');th.appendChild(el('b',null,'TRACKS'));th.appendChild(el('span',null,known?known+' / 16 modules':tot?tot+' with clips':''));
-  th.appendChild(el('button','sv','Save as USER preset',{type:'button',disabled:'',title:NOEDIT}));
   fill($('sfoot'),[th,g]);
 }
 function secPanel(c,i){

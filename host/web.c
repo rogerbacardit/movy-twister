@@ -113,6 +113,34 @@ int web_snapshot_get(char *out, size_t cap, uint32_t *rev) {
     return n;
 }
 
+static char *g_doc[WEB_DOCS];
+static size_t g_doc_len[WEB_DOCS];
+static uint32_t g_live_pub;
+
+int web_publish_doc(int n, const char *json) {
+    if (n < 0 || n >= WEB_DOCS || !json) return -1;
+    size_t l = strlen(json);
+    if (l > WEB_DOC_MAX) return -1;
+    char *d = malloc(l + 1), *old;
+    if (!d) return -1;
+    memcpy(d, json, l + 1);
+    pthread_mutex_lock(&g_mb);
+    old = g_doc[n]; g_doc[n] = d; g_doc_len[n] = l;
+    pthread_mutex_unlock(&g_mb);
+    free(old);
+    if (n == WEB_DOC_LIVE) __atomic_add_fetch(&g_live_pub, 1, __ATOMIC_RELEASE);
+    return 0;
+}
+
+/* Copies document `n` into `out`; its length, or -1 when there is none. */
+static int doc_get(int n, char *out, size_t cap) {
+    int r = -1;
+    pthread_mutex_lock(&g_mb);
+    if (n >= 0 && n < WEB_DOCS && g_doc[n] && g_doc_len[n] <= cap) { memcpy(out, g_doc[n], g_doc_len[n]); r = (int)g_doc_len[n]; }
+    pthread_mutex_unlock(&g_mb);
+    return r;
+}
+
 /* -------------------------------------------------------- PIN and limiter */
 
 int web_pin_equal(const char *pin, const char *given) {
@@ -254,6 +282,16 @@ int web_parse_request(const char *buf, size_t len, web_req_t *r) {
 #endif
 #endif
 
+/* The PRESET page, with the Move's own page code and the module catalogue (both gzip). */
+#if defined(__has_include)
+#if __has_include("build/web_preset.h")
+#include "build/web_preset.h"
+#include "build/web_knobs_js.h"
+#include "build/web_catalog_js.h"
+#define HAVE_WEB_PRESET 1
+#endif
+#endif
+
 #ifndef HAVE_WEB_INDEX
 static const char PAGE[] =
     "<!doctype html><html><head><meta charset=\"utf-8\"><title>Movy Brain</title>"
@@ -275,7 +313,7 @@ typedef struct {
     char out[OUT_CAP];
     size_t outlen, outpos;
     int sse, close_after;
-    uint32_t sse_rev;
+    uint32_t sse_rev, sse_live;
     uint64_t sse_ka;
 } client_t;
 
@@ -308,7 +346,8 @@ static void cl_close(client_t *c) {
     c->fd = -1; c->inlen = c->outlen = c->outpos = 0; c->sse = 0; c->close_after = 0;
 }
 
-static void respond(client_t *c, int status, const char *ctype, const char *body, size_t bl) {
+/* `extra`: more header lines, each ending in CRLF ("" = none). */
+static void respond_with(client_t *c, int status, const char *ctype, const char *extra, const char *body, size_t bl) {
     static const struct { int s; const char *t; } T[] = {
         {200, "OK"}, {202, "Accepted"}, {400, "Bad Request"}, {401, "Unauthorized"}, {404, "Not Found"},
         {405, "Method Not Allowed"}, {411, "Length Required"}, {413, "Payload Too Large"},
@@ -316,12 +355,16 @@ static void respond(client_t *c, int status, const char *ctype, const char *body
         {500, "Internal Server Error"}, {501, "Not Implemented"}, {503, "Service Unavailable"} };
     const char *txt = "Error";
     for (size_t i = 0; i < sizeof T / sizeof *T; i++) if (T[i].s == status) txt = T[i].t;
-    if (bl > BODY_CAP) { status = 500; txt = "Internal Server Error"; body = "{\"error\":\"too large\"}"; bl = strlen(body); ctype = "application/json"; }
+    if (bl > BODY_CAP) { status = 500; txt = "Internal Server Error"; body = "{\"error\":\"too large\"}"; bl = strlen(body); ctype = "application/json"; extra = ""; }
     int h = snprintf(c->out, OUT_CAP,
         "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\n"
-        "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", status, txt, ctype, bl);
+        "X-Content-Type-Options: nosniff\r\nConnection: close\r\n%s\r\n", status, txt, ctype, bl, extra);
     memcpy(c->out + h, body, bl);
     c->outlen = (size_t)h + bl; c->outpos = 0; c->close_after = 1;
+}
+
+static void respond(client_t *c, int status, const char *ctype, const char *body, size_t bl) {
+    respond_with(c, status, ctype, "", body, bl);
 }
 
 static void respond_err(client_t *c, int status, const char *msg) {
@@ -347,6 +390,7 @@ static void sse_start(client_t *c) {
     c->outlen = sizeof H - 1; c->outpos = 0;
     c->sse = 1; c->close_after = 0;
     c->sse_rev = __atomic_load_n(&g_rev_pub, __ATOMIC_ACQUIRE);
+    c->sse_live = __atomic_load_n(&g_live_pub, __ATOMIC_ACQUIRE);
     c->sse_ka = now_ms();
     c->outlen += (size_t)snprintf(c->out + c->outlen, OUT_CAP - c->outlen, "event: rev\ndata: %u\n\n", c->sse_rev);
 }
@@ -364,6 +408,20 @@ static void dispatch(client_t *c, const web_req_t *r, const char *body, uint64_t
 #ifdef HAVE_WEB_KITS
     if (get && !strcmp(r->path, "/kits")) {
         respond(c, 200, "text/html; charset=utf-8", (const char *)WEB_KITS_HTML, WEB_KITS_HTML_LEN);
+        return;
+    }
+#endif
+#ifdef HAVE_WEB_PRESET
+    if (get && !strcmp(r->path, "/preset")) {
+        respond(c, 200, "text/html; charset=utf-8", (const char *)WEB_PRESET_HTML, WEB_PRESET_HTML_LEN);
+        return;
+    }
+    if (get && !strcmp(r->path, "/knobs.js")) {
+        respond_with(c, 200, "text/javascript; charset=utf-8", "Content-Encoding: gzip\r\n", (const char *)WEB_KNOBS_JS, WEB_KNOBS_JS_LEN);
+        return;
+    }
+    if (get && !strcmp(r->path, "/catalog.js")) {
+        respond_with(c, 200, "text/javascript; charset=utf-8", "Content-Encoding: gzip\r\n", (const char *)WEB_CATALOG_JS, WEB_CATALOG_JS_LEN);
         return;
     }
 #endif
@@ -391,6 +449,10 @@ static void dispatch(client_t *c, const web_req_t *r, const char *body, uint64_t
     } else if (get && !strcmp(r->path, "/api/state")) {
         int n = web_snapshot_get(g_body, BODY_CAP, NULL);
         if (n < 0) respond_err(c, 503, "no snapshot"); else respond(c, 200, "application/json", g_body, (size_t)n);
+    } else if (get && !strncmp(r->path, "/api/doc/", 9)) {
+        const char *d = r->path + 9;
+        int n = d[0] >= '0' && d[0] <= '9' && !d[1] ? doc_get(d[0] - '0', g_body, BODY_CAP) : -1;
+        if (n < 0) respond_err(c, 404, "no document"); else respond(c, 200, "application/json", g_body, (size_t)n);
     } else if (get && !strcmp(r->path, "/api/events")) {
         sse_start(c);
     } else if (post && !strcmp(r->path, "/api/op")) {
@@ -492,7 +554,7 @@ static void *loop(void *arg) {
                 else if (c->fd >= 0 && (pf[k].revents & POLLHUP) && !(pf[k].revents & POLLIN)) cl_close(c);
             }
         }
-        uint32_t rev = __atomic_load_n(&g_rev_pub, __ATOMIC_ACQUIRE);
+        uint32_t rev = __atomic_load_n(&g_rev_pub, __ATOMIC_ACQUIRE), live = __atomic_load_n(&g_live_pub, __ATOMIC_ACQUIRE);
         for (int i = 0; i < WEB_MAX_CLIENTS; i++) {
             client_t *c = &g_cl[i];
             if (c->fd < 0) continue;
@@ -502,6 +564,10 @@ static void *loop(void *arg) {
                     if (rev != c->sse_rev) {
                         c->sse_rev = rev;
                         c->outlen = (size_t)snprintf(c->out, OUT_CAP, "event: rev\ndata: %u\n\n", rev);
+                        c->sse_ka = now;
+                    } else if (live != c->sse_live) {
+                        c->sse_live = live;
+                        c->outlen = (size_t)snprintf(c->out, OUT_CAP, "event: live\ndata: %u\n\n", live);
                         c->sse_ka = now;
                     } else if (now - c->sse_ka >= SSE_KEEPALIVE_MS) {
                         c->outlen = (size_t)snprintf(c->out, OUT_CAP, ": ka\n\n");

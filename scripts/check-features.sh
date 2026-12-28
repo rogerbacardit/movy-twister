@@ -19,6 +19,9 @@ FEATURES=(
   "Web kits page: DR32 pad panel|padWatch"
   "Web kits page: RithmGen panel|genWatch"
   "Sounds + notes from outside (Movy MCP)|soundLoad"
+  "Web PRESET page: tracks and devices|devWatch"
+  "Web PRESET page: own presets|ownSave"
+  "Web SONG page opens Sets|setOpen"
 )
 bad=0
 for f in "${FEATURES[@]}"; do

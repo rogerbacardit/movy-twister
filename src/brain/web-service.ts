@@ -13,11 +13,7 @@
  * song; (c) the snapshot is published only if it differs from the last one. */
 
 import { type BrainSet, brainParse, brainSerialize, emptyBrain } from './model.js';
-import { CLIP_OPS, clipOp } from './web-clip.js';
-import { KIT_OPS, type KitsCtx, kitOp, kitsReset, kitsSnap, kitsTick } from './web-kits.js';
-import { PAD_OPS, type PadCtx, padOp, padReset, padSnap, padTick } from './web-pad.js';
-import { GEN_OPS, type GenCtx, genOp, genReset, genSnap, genTick } from './web-gen.js';
-import { MAKE_OPS, type MakeCtx, makeOp, makeReset, makeSnap, makeTick, mixSnap } from './web-make.js';
+import { type PartsCtx, partOp, partsReset, partsSnap, partsTick } from './web-parts.js';
 import { type SetlistStore, slSerialize } from './setlists.js';
 import { type FileIo, safeRead, safeWrite } from './safe-file.js';
 import { type WebOp, type WebState, applyOp, snapshot, webStateNew } from './web-api.js';
@@ -28,7 +24,7 @@ const LAST_OPS = 8;
 export const EDITING = 'editing on the Move';
 
 /** Everything the service needs from the app; live.ts builds the real one, tests a fake. */
-export interface WebCtx {
+export interface WebCtx extends PartsCtx {
     popOp(): string | null;
     publish(json: string, rev: number): boolean;
     io: FileIo & { ensureDir(path: string): boolean };
@@ -40,12 +36,6 @@ export interface WebCtx {
     editing(song: number): boolean;           // the knob editor has song (-1 = the song list)
     playing(): boolean;
     nowPlaying?(): { list: string; pos: number } | null;   // liveset entry playing now (the page's ▶)
-    clipExists?(track: number, slot: number): boolean;     // open Set's session: slot holds a clip
-    seq?(cmd: string): void;                               // engine command (clip ops)
-    kits?: KitsCtx;                                        // DR32 kits into T1 (the /kits page)
-    pad?: PadCtx;                                          // DR32's pad parameters (the /kits panel)
-    gen?: GenCtx;                                          // RithmGen's controls (the /kits panel)
-    make?: MakeCtx;                                        // sounds + notes from outside (the Movy MCP)
     setlists(): SetlistStore;
     setSetlists(s: SetlistStore): boolean;    // false = could not be saved
 }
@@ -57,7 +47,7 @@ let v = 1, rev = 0, lastJson = '', opSeq = 0, rr = 0;
 let lastOps: OpLog[] = [];
 let others = new Map<string, { raw: string; brain: BrainSet }>();
 
-export function webServiceReset(): void { v = 1; rev = 0; lastJson = ''; opSeq = 0; rr = 0; lastOps = []; others = new Map(); kitsReset(); padReset(); genReset(); makeReset(); }
+export function webServiceReset(): void { v = 1; rev = 0; lastJson = ''; opSeq = 0; rr = 0; lastOps = []; others = new Map(); partsReset(); }
 
 const json = (b: BrainSet): string => JSON.stringify(brainSerialize(b));
 
@@ -117,11 +107,8 @@ const SET_LEVEL = ['setSceneName', 'setSetColor'];
 /** Apply one op; returns an error text or null. */
 function handle(ctx: WebCtx, op: any): string | null {
     if (!op || typeof op !== 'object' || typeof op.op !== 'string') return 'bad op';
-    if (CLIP_OPS.includes(op.op)) return ctx.seq && ctx.clipExists ? clipOp({ ...ctx, seq: ctx.seq, clipExists: ctx.clipExists }, op) : 'unknown op';
-    if (KIT_OPS.includes(op.op)) return ctx.kits ? kitOp(ctx.kits, op) : 'unknown op';
-    if (PAD_OPS.includes(op.op)) return ctx.pad ? padOp(ctx.pad, op) : 'unknown op';
-    if (GEN_OPS.includes(op.op)) return ctx.gen ? genOp(ctx.gen, op) : 'unknown op';
-    if (MAKE_OPS.includes(op.op)) return ctx.make ? makeOp(ctx.make, op) : 'unknown op';
+    const part = partOp(ctx, op);
+    if (part !== undefined) return part;
     const setId = typeof op.set === 'string' ? op.set : '';
     const isOpen = setId !== '' && setId === ctx.openId();
     if (setId && !isOpen) {                    // a closed Set: re-read it so a stale cache never overwrites a hand edit
@@ -167,20 +154,9 @@ function popOps(ctx: WebCtx): void {
 export function webServiceTick(ctx: WebCtx): void {
     refreshOthers(ctx);
     popOps(ctx);
-    if (ctx.kits) kitsTick(ctx.kits);
-    if (ctx.pad) padTick(ctx.pad);
-    if (ctx.gen) genTick(ctx.gen);
-    if (ctx.make) makeTick(ctx.make);
+    partsTick(ctx);
     const snap = snapshot(buildState(ctx));
-    const kits = kitsSnap();
-    if (kits) snap.kits = kits;
-    const pad = padSnap();
-    if (pad !== undefined) snap.pad = pad;
-    const gen = genSnap();
-    if (gen !== undefined) snap.gen = gen;
-    const make = makeSnap();
-    if (make) snap.make = make;
-    if (ctx.make) snap.mix = mixSnap(ctx.make);
+    partsSnap(ctx, snap);
     snap.lastOps = lastOps;
     const np = ctx.nowPlaying?.();
     if (np) snap.playing = np;

@@ -18,6 +18,7 @@ import type { KitsCtx } from './web-kits.js';
 import type { PadCtx } from './web-pad.js';
 import type { GenCtx } from './web-gen.js';
 import { makeCtx } from './web-make-bind.js';
+import { devCtx, ownCtx } from './web-dev-bind.js';
 import { componentPort } from '../track/registry.js';
 import { moduleReadKey } from '../chain/config.js';
 import { favs, favToggleSaved } from '../midi/ext-kits.js';
@@ -68,19 +69,21 @@ function head(path: string): string {
     } finally { f.close(); }
 }
 
-/* Track 1's synth, for the /kits page. */
+/* The synth kits are loaded into: track 1's for the /kits page, any for /preset. */
+let kitTrack = 0;
 const kits: KitsCtx = {
-    get: (k) => componentPort(0, 'synth').getParam('synth:' + k),
-    set: (k, v) => { componentPort(0, 'synth').setParam('synth:' + k, v); },
-    moduleId: () => String(componentPort(0, 'synth').getParam(moduleReadKey('synth')) || ''),
+    use: (t) => { kitTrack = t; },
+    get: (k) => componentPort(kitTrack, 'synth').getParam('synth:' + k),
+    set: (k, v) => { componentPort(kitTrack, 'synth').setParam('synth:' + k, v); },
+    moduleId: () => String(componentPort(kitTrack, 'synth').getParam(moduleReadKey('synth')) || ''),
     readdir: (p) => { try { return os.readdir(p)[0] ?? []; } catch { return []; } },
     isDir: (p) => { try { return (os.stat(p)[0].mode & 0xF000) === 0x4000; } catch { return false; } },
     head,
     favs: () => listFavorites(favs(), 'dr32'),
     favToggle: (key) => favToggleSaved('dr32', key),
     loaded: (name) => {
-        extBaseForget({ track: 0, componentKey: 'synth' });
-        seqToast(('T1 ' + name).slice(0, 26));
+        extBaseForget({ track: kitTrack, componentKey: 'synth' });
+        seqToast(('T' + (kitTrack + 1) + ' ' + name).slice(0, 26));
         appState.dirty = true;
     },
 };
@@ -130,6 +133,8 @@ const ctx: WebCtx = {
     pad,
     gen,
     make: makeCtx,
+    dev: devCtx,
+    own: ownCtx,
     setlists,
     setSetlists,
 };

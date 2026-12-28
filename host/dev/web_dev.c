@@ -34,14 +34,18 @@ static int spawn(const char *node, const char *script, const char *lib, const ch
     return to && from ? 0 : -1;
 }
 
-static char line[WEB_SNAP_MAX + 16], last[WEB_SNAP_MAX + 16];
+static char line[WEB_DOC_MAX + 16], last[WEB_DOC_MAX + 16];
 static uint32_t rev;
 
 /* One request line -> one snapshot line; publish when it changed. */
 static int exchange(const char *req) {
     if (fprintf(to, "%s\n", req) < 0 || fflush(to)) return -1;
-    if (!fgets(line, sizeof line, from)) return -1;
-    line[strcspn(line, "\n")] = 0;
+    for (;;) {                                          /* "DOC <n> <json>" lines first, then the snapshot */
+        if (!fgets(line, sizeof line, from)) return -1;
+        line[strcspn(line, "\n")] = 0;
+        if (strncmp(line, "DOC ", 4)) break;
+        if (web_publish_doc(atoi(line + 4), line + 6) != 0) fprintf(stderr, "web-dev: document refused\n");
+    }
     if (strcmp(line, last)) {
         if (web_publish_snapshot(line, ++rev) != 0) fprintf(stderr, "web-dev: snapshot too large\n");
         strcpy(last, line);

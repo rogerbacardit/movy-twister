@@ -209,6 +209,8 @@ Movy stands on the shoulders of several projects:
   and songs take 7 pads per page. Panic is the bottom-right pad: hold it for
   5 seconds (blinking faster, on-screen countdown) to silence everything.
 
+- **Sounds from the browser** — the web manager's PRESET view shows the 16 tracks, every preset of their synths and
+  effects, their knobs drawn as on the Move, and their clips. Made for an iPad beside the Move.
 - **Boots straight into Movy** — pick Movy once in Schwung's boot picker
   (press Back in the two-second window at power-on) and the Move comes up in
   Movy, with no Move in between. Leaving goes to Schwung; Tools-menu opening

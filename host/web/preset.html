@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Movy · Preset</title>
+<style>
+:root{--line:#232326;--card:#141418;--edge:#2a2a2f;--acc:#2ee6c5;--txt:#eee;--sub:#a0a0aa;
+  --mono:ui-monospace,Menlo,monospace;--sans:-apple-system,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden}
+body{height:100dvh;display:flex;flex-direction:column;background:#000;color:var(--txt);font:13px var(--sans);
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--edge);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35;cursor:default}
+input{background:var(--card);border:1px solid var(--edge);border-radius:8px;height:36px;padding:0 10px;font-size:16px;min-width:0;-webkit-user-select:text;user-select:text}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.mono,h2,button.cmd{font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em}
+button.cmd{font-size:11px}
+h2{font-size:13px;white-space:nowrap}
+.sub{color:var(--sub);font-size:11px}
+.cut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.grow{flex:1;min-width:0}
+
+header.top{height:48px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:0 10px;border-bottom:1px solid var(--line)}
+.top>div{display:flex;align-items:center;gap:10px;min-width:0;white-space:nowrap}
+.top>div:last-child{justify-content:flex-end}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff5a5a;flex:none}
+.dot.ok{background:#3ddc67}
+.seg button{border-radius:0;min-width:84px}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+.seg{gap:0!important}
+.seg a{display:grid;place-items:center;min-width:84px;height:36px;border:1px solid var(--edge);border-radius:8px 0 0 8px;background:var(--card);color:var(--txt);text-decoration:none;font:11px var(--mono)}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000;font-weight:700}
+
+main{flex:1;min-height:0;display:grid;grid-template-columns:216px 220px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+main>*{grid-row:1;min-height:0;display:flex;flex-direction:column}
+#tracks{grid-column:1;border-right:1px solid var(--line)}
+#presets{grid-column:2;border-right:1px solid var(--line)}
+#editor{grid-column:3}
+
+.trk{flex:1;min-height:0;position:relative;display:flex;align-items:center;gap:6px;padding:0 6px 0 0;border:1px solid transparent;border-bottom-color:var(--line);cursor:pointer;touch-action:none;overflow:hidden}
+.trk>:not(.fill,.pct){position:relative}
+.trk .fill{position:absolute;inset:0 auto 0 0;background:var(--c);opacity:.16}
+.trk .bar{align-self:stretch;width:4px;background:var(--c);flex:none}
+.trk .num{width:17px;text-align:right;font:11px var(--mono);color:var(--sub);flex:none}
+.trk .nm{flex:1;min-width:0;line-height:1.25}
+.trk b{display:block;font-size:12.5px}
+.trk .nm span{display:block}
+.trk button{width:28px;height:28px;min-height:28px;padding:0;flex:none;font:700 11px var(--mono);border-radius:6px}
+.trk .m[aria-pressed=true]{background:#ff9f1c;border-color:#ff9f1c;color:#000}
+.trk .s[aria-pressed=true]{background:#ffe14d;border-color:#ffe14d;color:#000}
+.trk.silent .nm,.trk.silent .num{opacity:.4}
+.trk.empty .nm,.trk.empty .num,.trk.empty .bar{opacity:.35}
+.trk.sel{background:#1f1f26;border-color:var(--acc)}
+.trk .pct{position:absolute;right:68px;font:700 13px var(--mono);background:#000c;border-radius:4px;padding:2px 5px}
+
+.head{display:flex;align-items:center;gap:8px;padding:6px 8px;flex:none}
+/* A quiet list: plain rows, the group's colour only as a dot in its title. */
+#find{display:flex;gap:6px;padding:0 8px 6px;flex:none}
+#search{flex:1;width:0}
+#filter{position:relative;flex:none;width:78px;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;border:1px solid var(--edge);border-radius:8px;font:11px var(--mono);text-transform:uppercase}
+#filter::after{content:"▾";color:var(--sub);margin-left:auto}
+#filter:focus-within{outline:2px solid var(--acc);outline-offset:1px}
+#filter select{position:absolute;inset:0;width:100%;opacity:0;font-size:16px;cursor:pointer}   /* 16px: iOS zooms on less */
+#list{flex:1;overflow-y:auto;padding:0 0 16px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+#list h3{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;background:#000;font:11px/26px var(--mono);text-transform:uppercase;color:var(--sub);padding:0 10px}
+#list h3::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--g);flex:none}
+.pre{position:relative;display:block;width:100%;min-height:34px;height:34px;padding:0 24px 0 19px;border:0;border-left:3px solid transparent;border-radius:0;background:none;text-align:left;font-size:13px;color:#c8c8cf}
+.pre span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pre:active{background:var(--card)}
+.pre.fav::after{content:"★";position:absolute;top:0;right:9px;line-height:34px;color:#ffe14d;font-size:11px}
+.pre.on{background:#1f1f26;border-left-color:var(--acc);color:#fff;font-weight:700}
+.none{color:var(--sub);padding:24px 8px;text-align:center}
+
+#blocks{flex:1;min-height:0;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.blk{flex:none;background:var(--card);border:1px solid var(--edge);border-radius:8px}
+.blk.open{border-color:var(--acc)}
+.bh{display:flex;align-items:center;gap:6px;padding:0 4px 0 0}
+.bh .pick{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;background:none;border:0;text-align:left;line-height:36px;padding:0 8px}
+.bh .pick>*{line-height:inherit}
+.bh .pick b{white-space:nowrap}
+.tag{color:#000;background:#ff9f1c;border-radius:4px;padding:0 5px;font:700 11px/18px var(--mono);flex:none}
+.bh .act{min-height:32px;height:32px;padding:0 8px}
+.bh .star{width:36px;font-size:17px;padding:0}
+.bh .star.fav{background:#ffe14d;border-color:#ffe14d;color:#000}
+.add{flex:none;height:40px;border-style:dashed;color:var(--sub)}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 6px 4px;scrollbar-width:none}
+.tabs button{flex:none;white-space:nowrap;background:none}
+.tabs button[aria-selected=true]{border-color:var(--acc);color:var(--acc)}
+/* One strip for every block: the Move's own drawing (knobs.js), both of its rows side by side. */
+.strip{position:relative;margin:2px auto 6px}
+.strip canvas{display:block;image-rendering:pixelated}
+.strip .cells8{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr)}
+.strip .cell{touch-action:none;cursor:ns-resize;border-radius:6px;position:relative}
+.strip .cell[role=button]{cursor:pointer}
+.strip .cell.door{cursor:default}
+.strip .cell span{position:absolute;top:100%;left:-6px;right:-6px;text-align:center;font:10px/14px var(--mono);color:var(--sub);white-space:nowrap;overflow:hidden}
+.strip.vals{margin-bottom:18px}
+#clips{flex:none;height:96px;border-top:1px solid var(--line);padding:4px 6px 6px;display:flex;flex-direction:column;gap:4px}
+.ch{display:flex;align-items:center;gap:6px;height:36px}
+.ch h2{font-size:11px}
+.cells{flex:1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.clip{padding:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 13px var(--mono);
+  color:#000;background:var(--c);border:2px solid transparent}
+.clip small{font-size:11px;font-weight:400;white-space:nowrap}
+.clip.vac{background:none;color:var(--sub);border:1px dashed var(--edge)}
+.clip.on{border:3px solid #fff}
+.clip.queued{animation:blink .25s steps(2,start) infinite}
+.clip.src{outline:2px solid var(--acc);outline-offset:-5px}
+@keyframes blink{50%{opacity:.3}}
+
+#browser{grid-column:2/4;z-index:2;background:#000}
+.bbody{flex:1;min-height:0;display:grid;grid-template-columns:190px minmax(0,1fr);border-top:1px solid var(--line)}
+#fams,#mods{overflow-y:auto;min-height:0;padding:8px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+#fams{border-right:1px solid var(--line)}
+#fams button{flex:none;text-align:left}
+#fams button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+.row{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:4px}
+.row button{flex:none;height:48px;text-align:left;line-height:1.3;max-width:200px}
+.row button>*{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.card{text-align:left;padding:8px 10px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.card>*{max-width:100%}
+.card.cur{border-color:var(--acc)}
+.card em{font-style:normal;color:var(--acc);font-size:11px}
+
+dialog{margin:auto;background:var(--card);color:var(--txt);border:1px solid var(--edge);border-radius:12px;padding:16px;width:min(380px,92vw)}
+dialog::backdrop{background:#000b}
+dialog p{color:var(--sub);margin:8px 0}
+dialog input{width:100%}
+dialog .err{color:#ff5a5a;min-height:18px}
+dialog .btns{display:flex;justify-content:flex-end;gap:8px}
+dialog .btns .go{background:var(--acc);border-color:var(--acc);color:#000}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.clip.queued{opacity:.55}}
+#toast{position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:9;background:#26262c;border:1px solid var(--edge);border-radius:8px;padding:9px 14px;max-width:90vw;pointer-events:none}
+#toast.bad{border-color:#ff5a5a}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:50vh;overflow-y:auto;margin:10px 0}
+.opts button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+#pin{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-content:center;gap:12px;text-align:center}
+#pin input{width:170px;height:48px;text-align:center;font-size:24px;justify-self:center}
+#pin p{color:#ff5a5a;min-height:20px}
+main.off{opacity:.45;pointer-events:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h2>MOVY</h2><span class="dot" id="dot"></span><span class="sub mono" id="conn">CONNECTING</span><span id="setname" class="cut"></span><span id="bpm" class="sub mono"></span></div>
+  <div class="seg"><a class="mono" id="vsong" href="/">SONG</a><button class="cmd" id="vpreset" aria-pressed="true">PRESET</button></div>
+  <div><button class="cmd" id="play">▶ PLAY</button><button class="cmd" id="forget" title="Forget the PIN">PIN</button></div>
+</header>
+<main id="main" class="off">
+  <section id="tracks" aria-label="Tracks"></section>
+  <section id="presets" aria-label="Presets">
+    <div class="head"><div class="grow"><h2 class="cut" id="pname"></h2><div class="sub mono" id="pslot"></div></div><button class="cmd" id="change">CHANGE</button></div>
+    <div id="find"><label id="filter"><span class="cut" id="fname"></span><select id="fsel" aria-label="Which presets to list"></select></label><input id="search" type="search" placeholder="Search" aria-label="Search presets" autocomplete="off"></div>
+    <div id="list"></div>
+  </section>
+  <section id="editor" aria-label="Editor"><div id="blocks"></div><div id="clips"></div></section>
+  <section id="browser" hidden aria-label="Device browser">
+    <div class="head"><h2 id="btitle"></h2><input id="bsearch" class="grow" type="search" placeholder="Search name, classic or preset" aria-label="Search devices" autocomplete="off"><button class="cmd" id="bremove">REMOVE</button><button class="cmd" id="bclose">CLOSE</button></div>
+    <div class="bbody"><div id="fams"></div><div id="mods"></div></div>
+  </section>
+</main>
+<form id="pin" hidden><label for="pinin">PIN shown on the Move</label><input id="pinin" inputmode="numeric" maxlength="6" autocomplete="off"><button class="cmd">CONNECT</button><p id="pinerr" role="alert"></p></form>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<script src="/catalog.js"></script>
+<script src="/knobs.js"></script>
+<script>
+'use strict';
+/* The PRESET view of the web manager. What it shows comes from src/brain/web-dev.ts: the
+ * snapshot (/api/state) for tracks, clips and stars, one document a slot for a device's
+ * contract, and the live document for the values under the knobs. The knobs themselves are
+ * the Move's own code (host/web/knobs.mjs): this page never decides what a control looks like. */
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text, attrs) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  return e;
+};
+const btn = (cls, text, onclick, attrs) => { const b = el('button', cls, text, { type: 'button', ...attrs }); b.onclick = onclick; return b; };
+const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const save = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+
+const SLOTS = ['midi_fx1', 'synth', 'fx1', 'fx2'], TRACKS = 16, CLIPS = 8;
+const SLOT_NAME = { midi_fx1: 'MIDI FX', synth: 'SYNTH', fx1: 'FX 1', fx2: 'FX 2' };
+const SLOT_KIND = { midi_fx1: 'midi', synth: 'synth', fx1: 'fx', fx2: 'fx' };
+const [GRN, BLU, ORG, PUR] = ['#3ddc67', '#4d8dff', '#ff9f1c', '#a65cff'];
+const TRACK_COL = [GRN, BLU, ORG, PUR, BLU, ORG, PUR, GRN, ORG, PUR, GRN, BLU, PUR, GRN, BLU, ORG];      // src/seq/colors.ts
+const GROUP_COL = ['#4dd2ff', '#ff9f1c', '#9be58a', '#ff6ad5', '#7b61ff', '#ffe14d', '#ff5a5a', '#2ee6c5'];
+const INK = [232, 228, 216];
+
+let snap = {}, D = null, vals = {}, valsTrack = -1, installed = null, sets = {}, clipLen = {}, online = false;
+const S = { sel: Math.max(0, (parseInt(new URLSearchParams(location.search).get('track'), 10) || 0) - 1), block: 'synth', chip: 'all', query: '', listKey: '', page: {}, clipMode: null, clipSrc: -1, browse: null, family: 'all', bquery: '' };
+let follow = !new URLSearchParams(location.search).has('track');      // until told otherwise, show the Move's own track
+const edited = new Set(), dev = {}, devRev = [0, 0, 0, 0];
+
+/* ---- the Move ---- */
+let pin = read('movyPin'), running = 0, opN = 0;
+const waiting = new Map();
+const api = (path, opt = {}) => fetch(path, { ...opt, headers: { 'X-Pin': pin } });
+/** Send an op. Resolves to null when the Move took it, or to the reason it did not. */
+async function op(name, args) {
+  const id = 'p' + Date.now().toString(36) + (++opN);
+  const done = new Promise((res) => { waiting.set(id, res); setTimeout(() => { if (waiting.delete(id)) res('The Move did not answer.'); }, 6000); });
+  try {
+    let r = await api('/api/op', { method: 'POST', body: JSON.stringify({ op: name, id, ...args }) });
+    if (r.status === 503) { await new Promise((ok) => setTimeout(ok, 150)); r = await api('/api/op', { method: 'POST', body: JSON.stringify({ op: name, id, ...args }) }); }
+    if (r.status === 401) { waiting.delete(id); askPin('Wrong PIN'); return 'Wrong PIN'; }
+    if (r.status !== 202) { waiting.delete(id); return 'The Move is busy. Try again.'; }
+  } catch { waiting.delete(id); return 'No connection with the Move.'; }
+  return done;
+}
+/** An op whose failure the user should read. */
+const tell = async (name, args) => { const err = await op(name, args); if (err) toast(err, true); return err; };
+const here = (o) => ({ set: snap.open, track: S.sel, ...o });
+let toastT = 0;
+function toast(text, bad) { const t = $('toast'); t.textContent = text[0].toUpperCase() + text.slice(1); t.classList.toggle('bad', !!bad); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, bad ? 4500 : 2200); }
+
+const busy = {};
+/** Run `fn` now, or once more after the run in progress: bursts of events become one fetch. */
+async function once(key, fn) { if (busy[key]) { busy[key] = 2; return; } do { busy[key] = 1; try { await fn(); } catch {} } while (busy[key] === 2); busy[key] = 0; }
+const pullState = () => once('state', async () => { const r = await api('/api/state'); if (r.ok) onState(await r.json()); });
+const pullLive = () => once('live', async () => { const r = await api('/api/doc/4'); if (r.ok) { const d = await r.json(); if (d.t === S.sel) { vals = d.v; valsTrack = d.t; onValues(); } } });
+const pullDoc = (n) => once('doc' + n, async () => { const r = await api('/api/doc/' + n); if (r.ok) onContract(SLOTS[n], await r.json()); });
+const pullSets = () => once('sets', async () => { const r = await api('/api/library'); if (r.ok) for (const s of (await r.json()).sets) sets[s.id] = s.name; paintTop(); });
+const pullClips = () => once('clips', async () => { const id = snap.open, r = await api('/api/set/' + id); if (!r.ok) return; clipLen = {}; for (const c of (await r.json()).clips) clipLen[c.track + '.' + c.slot] = c.len; renderClips(); });
+
+/* Events over fetch: EventSource cannot send the PIN header. */
+async function stream() {
+  const me = ++running;
+  while (me === running && pin) {
+    try {
+      const r = await api('/api/events');
+      if (r.status === 401 || r.status === 429) { askPin(r.status === 401 ? 'Wrong PIN' : 'Too many attempts: wait a minute'); return; }
+      if (!r.ok) throw 0;
+      save('movyPin', pin);
+      online = true; $('pin').hidden = true; watched = ''; watch(); pullState(); pullSets();
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      for (let buf = ''; ;) {
+        const { done, value } = await rd.read();
+        if (done || me !== running) break;
+        buf += dec.decode(value, { stream: true });
+        for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) { const e = buf.slice(0, i); if (e.startsWith('event: rev')) pullState(); else if (e.startsWith('event: live')) pullLive(); }
+      }
+      if (me !== running) { rd.cancel().catch(() => {}); return; }
+    } catch {}
+    online = false; paintTop();
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+}
+function askPin(msg) { running++; pin = ''; save('movyPin', ''); online = false; $('pin').hidden = false; $('pinerr').textContent = msg || ''; $('pinin').value = ''; $('pinin').focus(); paintTop(); }
+
+/* What the Move must keep reading: the names of what is loaded and every key the knobs asked for lately. */
+const asked = new Map(), KEY = /^(midi_fx1|synth|fx1|fx2):[\w:.-]{1,80}$/;
+let watched = '', watchT = 0, watchAt = 0;
+function watch() {
+  if (!online || watchT) return;
+  watchT = setTimeout(() => {
+    watchT = 0;
+    const now = performance.now(), base = [];
+    for (const s of SLOTS) for (const l of listsOf(modOf(s))) { base.push(s + ':' + l.key); if (l.name) base.push(s + ':' + l.name); }
+    const recent = [...asked].filter(([k, t]) => now - t < 4000 && !base.includes(k)).sort((a, b) => (b[0].startsWith(S.block + ':') - a[0].startsWith(S.block + ':')) || (a[0] < b[0] ? -1 : 1)).map(([k]) => k);
+    let keys = [...base, ...recent].slice(0, 80);
+    while (JSON.stringify(keys).length > 3800) keys.pop();
+    const sig = S.sel + '|' + [...keys].sort().join();
+    if (sig === watched && now - watchAt < 45000) return;
+    watched = sig; watchAt = now;
+    op('devWatch', { track: S.sel, keys }).then((err) => { if (err) watched = ''; });
+  }, 60);
+}
+
+/* ---- what is where ---- */
+const heldUi = new Map();       // what was just asked for, shown until the Move says it
+const hold = (k, v) => heldUi.set(k, { v, till: performance.now() + 1200 });
+const shown = (k, v) => { const h = heldUi.get(k); if (!h) return v; if (h.till < performance.now()) { heldUi.delete(k); return v; } return h.v; };
+const info = (id) => CATALOG[id] || { n: id, k: '', f: 'other', d: '' };
+const trackOf = (t) => D?.tracks[t] || null;
+const modOf = (slot) => { const t = trackOf(S.sel); return t ? t.m[SLOTS.indexOf(slot)] : ''; };
+const listsOf = (id) => (id && CATALOG[id]?.p) || [];
+const ownOf = (id) => snap.own?.list[id] || [];
+const ownAt = (slot) => { const a = snap.own?.at[S.sel + slot]; return a && a.mod === modOf(slot) ? a.name : ''; };
+const kitsHere = () => (snap.kits && (snap.kits.track || 0) === S.sel ? snap.kits : null);
+const muted = (t) => shown('m' + t, (snap.mix?.mute || []).includes(t)), soloed = () => shown('solo', snap.mix?.solo ?? -1);
+
+/** Every preset of the module in a slot: sections of { id, name, load(), star() }. */
+function presetsOf(slot, id = modOf(slot)) {
+  const out = [], star = (key) => (D?.favs[id] || []).find((f) => { const [bank, idx, ...n] = f.split('|'); return n.join('|') === key.name && (bank !== '' || +idx === key.index); });
+  if (id === 'dr32') {
+    const k = kitsHere(), favs = new Set(k?.favs || []);
+    for (const cat of Object.keys(k?.list || {})) out.push({ name: cat, items: k.list[cat].map((name) => ({ id: cat + '/' + name, name, fav: favs.has(cat + '/' + name),
+      load: () => tell('kitLoad', { track: S.sel, cat, name }), star: (on) => tell('kitFav', { track: S.sel, cat, name, on }) })) });
+    return out;
+  }
+  const groups = new Map(), many = listsOf(id).length > 1;
+  for (const l of listsOf(id)) for (const [g, first, names] of l.runs) {
+    const title = many && l.key !== 'preset' ? `${g} · ${l.key}` : g;
+    if (!groups.has(title)) groups.set(title, []);
+    names.forEach((name, i) => {
+      if (!name) return;
+      const index = first + i, p = { key: l.key, index, name, ...(l.name ? { nameKey: l.name } : {}) }, f = star(p);
+      groups.get(title).push({ id: l.key + '|' + index, name, preset: p, fav: !!f,
+        load: () => (id === 'rithmgen' ? loadStyle(slot, index) : tell('soundLoad', here({ at: slot, module: id, preset: p, replace: true }))),
+        star: id === 'rithmgen' ? null : (on) => tell('favSet', { module: id, key: on ? `|${index}|${name}` : f, on }) });
+    });
+  }
+  for (const [name, items] of groups) out.push({ name, items });
+  return out;
+}
+const mineOf = (slot, id = modOf(slot)) => ownOf(id).map((name) => ({ id: 'own|' + name, name, own: true, fav: (snap.own.favs[id] || []).includes(name),
+  load: () => tell('ownLoad', here({ slot, module: id, name })), star: (on) => tell('ownFav', here({ slot, module: id, name, on })) }));
+/* RithmGen's styles are a control of its own; through genSet undo brings back all it resets. */
+async function loadStyle(slot, v) {
+  const mine = snap.gen && snap.gen.t === S.sel + 1 && snap.gen.ck === slot;
+  return mine ? tell('genSet', { t: S.sel + 1, k: 'style', v }) : tell('devSet', here({ key: slot + ':style', v: String(v) }));
+}
+/** The id of the preset a slot holds, '' when it cannot be told. */
+function loadedId(slot) {
+  const id = modOf(slot), h = shown('p' + S.sel + slot, null);
+  if (h) return h;
+  if (ownAt(slot)) return 'own|' + ownAt(slot);
+  if (id === 'dr32') return kitsHere()?.t1.kit || '';
+  if (valsTrack !== S.sel) return '';
+  for (const l of listsOf(id)) { const v = vals[slot + ':' + l.key]; if (v !== null && v !== undefined && v !== '' && +v >= 0) return l.key + '|' + parseInt(v, 10); }
+  return '';
+}
+const nameOf = (slot) => {
+  const at = loadedId(slot);
+  if (!at) return slot === 'synth' ? trackOf(S.sel)?.p || '' : '';
+  if (at.startsWith('own|')) return at.slice(4);
+  if (modOf(slot) === 'dr32') return at.slice(at.indexOf('/') + 1);
+  const [key, i] = at.split('|');
+  for (const l of listsOf(modOf(slot))) if (l.key === key) for (const [, first, names] of l.runs) if (+i >= first && +i < first + names.length) return names[+i - first];
+  return '';
+};
+const isEdited = (slot) => edited.has(S.sel + slot + modOf(slot));
+
+/* ---- news from the Move ---- */
+const seen = {};
+const changed = (k, v) => { const j = JSON.stringify(v) ?? ''; if (seen[k] === j) return false; seen[k] = j; return true; };
+let makeN = 0, afterLoad = null;
+function onState(s) {
+  const was = snap.open;
+  snap = s; D = s.dev || null;
+  for (const o of s.lastOps || []) if (waiting.has(o.id)) { const res = waiting.get(o.id); waiting.delete(o.id); res(o.ok ? null : o.error || 'Refused'); }
+  if (!D) { watched = ''; watch(); return; }                  // the Move stopped watching for us: ask again
+  if (follow || (D.sel !== seen.sel && seen.sel !== undefined && !heldUi.has('sel'))) { if (D.sel !== S.sel) showTrack(D.sel); }
+  if (!follow && seen.sel === undefined && D.sel !== S.sel) { hold('sel', 1); tell('trackSelect', { set: s.open, track: S.sel }); }
+  follow = false; seen.sel = D.sel;
+  if (was !== s.open) { clipLen = {}; edited.clear(); if (!sets[s.open]) pullSets(); }
+  if (s.make && s.make.n !== makeN && s.make.st !== 'loading') {
+    makeN = s.make.n;
+    if (s.make.st === 'error') toast(`${info(s.make.module).n}: ${s.make.error}`, true);
+    else if (afterLoad && afterLoad.track === s.make.track) afterLoad.run();
+    if (s.make.st === 'error' || afterLoad?.track === s.make.track) afterLoad = null;
+  }
+  if (s.kits?.load?.st === 'error' && changed('kiterr', s.kits.load.n)) toast(s.kits.load.error, true);
+  if (D.w.t === S.sel) SLOTS.forEach((_s, n) => { if (D.w.rev[n] !== devRev[n]) { devRev[n] = D.w.rev[n]; pullDoc(n); } });
+  if (modOf('synth') === 'dr32' && (!kitsHere() || (!kitsHere().ready && performance.now() - kitsAsked > 15000)) && performance.now() - kitsAsked > 1500) askKits();
+  if (SLOTS.some((x) => modOf(x) === 'rithmgen') && s.gen === undefined && performance.now() - genAsked > 5000) { genAsked = performance.now(); op('genWatch', {}); }
+  if (!installed && !busy.mods) once('mods', async () => { const r = await api('/api/doc/5'); if (r.ok) installed = await r.json(); });
+  if (changed('exist', [s.open, D.clips.map((c) => c[0])])) { setTimeout(pullClips, 200); setTimeout(pullClips, 3000); }
+  $('main').classList.remove('off');
+  paintTop();
+  if (changed('tracks', [D.tracks, D.sel, s.mix, S.sel])) renderTracks();
+  if (changed('clips', [D.clips[S.sel], D.play, S.sel, D.more])) renderClips();
+  paintPresets();
+  watch();
+}
+let kitsAsked = -1e9, genAsked = -1e9;
+function askKits() { kitsAsked = performance.now(); op('kitList', { track: S.sel }); }
+/** Column 2 and the block heads, when anything they show moved. */
+function paintPresets() {
+  const id = modOf(S.block), k = id === 'dr32' ? kitsHere() : null;
+  if (changed('list', [S.sel, S.block, id, k && [k.ready, k.list, k.favs], D?.favs[id], ownOf(id), snap.own?.favs[id]])) { renderPresetHead(); renderFilter(); renderList(); }
+  markLoaded();
+  if (changed('blocks', [S.sel, D?.tracks[S.sel]?.m, SLOTS.map((s) => ownOf(modOf(s)))])) renderEditor();
+  SLOTS.forEach(updateHead);
+}
+function onValues() {
+  markLoaded(); SLOTS.forEach(updateHead);
+  for (const s of SLOTS) if (dev[s]?.k) { dev[s].k.regate(); if (!dev[s].open && settle(s)) renderEditor(); }
+}
+/* A page list is shown once the params that gate it are known: DR32 has 52 pages, 8 of them for the pad in hand. */
+function settle(slot) {
+  const d = dev[slot];
+  if (d.open || !d.k) return true;
+  const keys = d.k.gates();
+  for (const k of keys) getKey(d, slot, k);
+  if (keys.length && !keys.every((k) => valsTrack === d.t && k in vals) && performance.now() - d.born < 1500) return false;
+  d.k.regate(); d.k.tick(60);
+  const p = d.k.pages(), first = p.find((x) => x.name === S.page[d.t + slot + d.mod]) || p[0];
+  if (first) d.k.goTo(first.at);
+  return d.open = true;
+}
+
+/* A device's contract arrived: plan its pages with the Move's own planner. */
+function onContract(slot, c) {
+  if (c.t !== S.sel) return;
+  if (!c.mod) { delete dev[slot]; renderEditor(); return; }
+  const same = dev[slot] && dev[slot].t === c.t && dev[slot].mod === c.mod, d = same ? dev[slot] : (dev[slot] = { t: c.t, mod: c.mod, born: performance.now() });
+  d.c = c;
+  KNOBS.useCanvas(slot, c.canvas);
+  if (!same) d.k = KNOBS.createDevice(slot, { get: (k) => getKey(d, slot, k), set: (k, v) => setKey(slot, k, v) });
+  try { d.k.load(c.t); d.k.tick(20); } catch (e) { console.warn(slot, c.mod, e); d.k = null; }
+  if (d.k && !settle(slot)) setTimeout(() => { if (dev[slot] === d && !d.open && settle(slot)) renderEditor(); }, 1600);
+  renderEditor();
+}
+const heldKeys = new Map();     // written here, not yet confirmed: the Move's older answer must not pull a knob back
+function getKey(d, slot, k) {
+  if (k === slot + ':ui_hierarchy') return d.c.hier;
+  if (k === slot + ':chain_params') return d.c.params;
+  if (!KEY.test(k) || !k.startsWith(slot + ':')) return null;
+  if (!asked.has(k)) setTimeout(watch, 0);
+  asked.set(k, performance.now());
+  const h = heldKeys.get(k);
+  if (h) { if (h.due || h.till > performance.now()) return h.v; heldKeys.delete(k); }
+  return valsTrack === d.t && k in vals ? vals[k] : null;
+}
+let sendT = 0, sentAt = 0, gesture = false;
+function setKey(slot, k, v) {
+  if (!KEY.test(k)) return;
+  heldKeys.set(k, { v: String(v), due: true, track: S.sel, till: 0 });
+  if (gesture && !edited.has(S.sel + slot + modOf(slot))) { edited.add(S.sel + slot + modOf(slot)); updateHead(slot); }
+  if (sendT) return;
+  sendT = setTimeout(flush, Math.max(0, 80 - (performance.now() - sentAt)));
+}
+function flush() {
+  sendT = 0; sentAt = performance.now();
+  for (const [k, h] of heldKeys) if (h.due) { h.due = false; h.till = performance.now() + 900; op('devSet', { set: snap.open, track: h.track, key: k, v: h.v }).then((err) => { if (err) { heldKeys.delete(k); toast(err, true); } }); }
+}
+
+/* ---- dialogs ---- */
+function ask({ title, text, input, body, buttons }) {
+  const d = $('dlg'), err = el('p', 'err', '', { role: 'alert' }), row = el('div', 'btns');
+  d.replaceChildren(el('h2', '', title), el('p', '', text || ''));
+  let field = null;
+  if (body) d.append(body);
+  if (input !== undefined) { field = el('input', '', null, { 'aria-label': 'Preset name', maxlength: 40 }); field.value = input; d.append(field, err); }
+  const run = async (fn) => { const bad = fn && await fn(field ? field.value.trim() : ''); if (bad) err.textContent = bad; else d.close(); };
+  for (const [label, fn] of buttons) row.append(btn('cmd' + (fn ? ' go' : ''), label, () => run(fn)));
+  if (field) field.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); run(buttons[buttons.length - 1][1]); } };
+  d.append(row);
+  d.showModal();
+  if (field) field.select();
+}
+const confirmDo = (title, text, label, fn) => ask({ title, text, buttons: [['CANCEL'], [label, () => { fn(); }]] });
+
+/* ---- column 1: tracks ---- */
+const silent = (t) => muted(t) || (soloed() >= 0 && soloed() !== t);
+let dragging = false;
+function renderTracks() {
+  if (dragging || !D) return;
+  const host = $('tracks'), had = host.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+  host.replaceChildren(...D.tracks.map((t, i) => {
+    const syn = t?.m[1], used = !!t && t.m.some(Boolean), name = !t ? '…' : syn ? info(syn).n : used ? info(t.m.find(Boolean)).n : 'EMPTY', vol = shown('v' + i, t ? t.v : [0, '']);
+    const row = el('div', 'trk', null, { role: 'button', tabindex: 0, 'data-f': 't' + i, 'aria-current': i === S.sel, 'aria-label': `Track ${i + 1}, ${name}${t?.p ? ', ' + t.p : ''}, volume ${vol[1]}` });
+    row.style.setProperty('--c', TRACK_COL[i]);
+    row.classList.toggle('sel', i === S.sel);
+    row.classList.toggle('empty', !used);
+    row.classList.toggle('silent', used && silent(i));
+    const fill = el('span', 'fill'), nm = el('span', 'nm');
+    fill.style.width = (used ? vol[0] * 100 : 0) + '%';
+    nm.append(el('b', 'cut', name), el('span', 'sub cut', syn ? t.p || '—' : ''));
+    const mb = btn('m', 'M', () => { const on = !muted(i); hold('m' + i, on); renderTracks(); tell('trackMute', { set: snap.open, track: i, on }); }, { 'data-f': 'm' + i, 'aria-pressed': muted(i), 'aria-label': 'Mute track ' + (i + 1) });
+    const sb = btn('s', 'S', () => { const on = soloed() !== i; hold('solo', on ? i : -1); renderTracks(); tell('trackSolo', { set: snap.open, track: i, on }); }, { 'data-f': 's' + i, 'aria-pressed': soloed() === i, 'aria-label': 'Solo track ' + (i + 1) });
+    row.append(fill, el('span', 'bar'), el('span', 'num', i + 1), nm, mb, sb);
+    dragVolume(row, fill, i, vol);
+    return row;
+  }));
+  if (had) host.querySelector(`[data-f="${had}"]`)?.focus();
+}
+/* The fader's dB scale (src/mixer/db-ladder.ts) is the Move's: this only sends where the finger is. */
+let volT = 0, volWant = null;
+function sendVol(i, v) { volWant = { i, v }; if (!volT) volT = setTimeout(() => { volT = 0; tell('trackVol', { set: snap.open, track: volWant.i, v: volWant.v }); }, 80); }
+function dragVolume(row, fill, i, vol) {
+  let st = null;
+  const put = (v, pct) => { fill.style.width = v * 100 + '%'; hold('v' + i, [v, '']); sendVol(i, v); if (pct) pct.textContent = Math.round(v * 100) + '%'; };
+  row.onpointerdown = (e) => {
+    if (e.target.closest('button') || e.button) return;
+    st = { x: e.clientX, y: e.clientY, vol: vol[0], drag: false, moved: false, pct: null };
+    row.setPointerCapture(e.pointerId);
+  };
+  row.onpointermove = (e) => {
+    if (!st) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { st.drag = dragging = true; st.pct = el('span', 'pct'); row.append(st.pct); }
+    if (Math.hypot(dx, dy) > 8) st.moved = true;
+    if (st.drag) put(Math.max(0, Math.min(1, Math.round((st.vol + dx / row.clientWidth) * 200) / 200)), st.pct);
+  };
+  const end = (tap) => { if (!st) return; const s = st; st = null; dragging = false; s.pct?.remove(); if (tap && !s.moved) selectTrack(i); else if (s.drag) renderTracks(); };
+  row.onpointerup = () => end(true);
+  row.onpointercancel = () => end(false);
+  row.onkeydown = (e) => {
+    if (e.target !== row) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectTrack(i); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); put(Math.max(0, Math.min(1, vol[0] + (e.key === 'ArrowLeft' ? -0.02 : 0.02)))); renderTracks(); }
+  };
+}
+/** Show a track here; `selectTrack` is the user's tap, which moves the Move too. */
+function showTrack(i) {
+  if (i !== S.sel) { S.clipMode = null; S.clipSrc = -1; for (const s of SLOTS) delete dev[s]; asked.clear(); heldKeys.clear(); vals = {}; valsTrack = -1; devRev.fill(0); }
+  S.sel = i;
+  if (!modOf(S.block)) S.block = 'synth';
+  closeBrowser();
+  for (const k of ['list', 'blocks', 'clips', 'tracks']) delete seen[k];
+  renderTracks(); renderClips(); paintPresets(); watch();
+}
+function selectTrack(i) {
+  if (i !== S.sel) { hold('sel', 1); seen.sel = i; tell('trackSelect', { set: snap.open, track: i }); showTrack(i); }
+  if (trackOf(i) && !trackOf(i).m.some(Boolean)) openBrowser('synth');
+}
+
+/* ---- column 2: presets ---- */
+let pending = [], sentinel = null, watcher = null;
+function renderPresetHead() {
+  const id = modOf(S.block);
+  $('pname').textContent = id ? info(id).n : 'EMPTY';
+  $('pslot').textContent = SLOT_NAME[S.block];
+  $('change').textContent = id ? 'CHANGE' : 'ADD';
+  const key = S.sel + S.block + id;
+  if (key !== S.listKey) { S.listKey = key; S.chip = 'all'; S.query = ''; $('search').value = ''; $('list').scrollTop = 0; }
+}
+function renderFilter() {
+  const groups = presetsOf(S.block), own = mineOf(S.block);
+  const opts = [['all', 'All'], ['fav', '★'], ['mine', 'Mine'], ...groups.map((g, i) => ['g' + i, g.name])];
+  $('find').hidden = !groups.length && !own.length;
+  $('fsel').replaceChildren(...opts.map(([id, label]) => el('option', '', id === 'fav' ? '★ Favorites' : label, { value: id })));
+  if (!opts.some(([id]) => id === S.chip)) S.chip = 'all';
+  $('fsel').value = S.chip;
+  $('fname').textContent = opts.find(([id]) => id === S.chip)?.[1] || '';
+}
+function renderList() {
+  const list = $('list'), keep = list.scrollTop, id = modOf(S.block), groups = presetsOf(S.block), own = mineOf(S.block);
+  watcher?.disconnect();
+  list.replaceChildren();
+  pending = [];
+  if (!id) { list.append(el('p', 'none', 'Empty slot.')); return; }
+  if (!groups.length && !own.length) { list.append(el('p', 'none', id === 'dr32' ? 'Reading the kits…' : 'No preset list for this module. Use its knobs, and save your own with ★.')); return; }
+  const q = S.query.toLowerCase();
+  const section = (title, items, col) => { const hit = q ? items.filter((p) => p.name.toLowerCase().includes(q)) : items; if (hit.length) pending.push({ title, items: hit, col, at: 0, grid: null }); };
+  if (S.chip === 'all' || S.chip === 'fav') section('FAVORITES', [...own, ...groups.flatMap((g) => g.items)].filter((p) => p.fav), '#ffe14d');
+  if (S.chip === 'all' || S.chip === 'mine') section('MINE', own, '#c9c9d2');
+  groups.forEach((g, i) => { if (S.chip === 'all' || S.chip === 'g' + i) section(g.name, g.items, GROUP_COL[i % 8]); });
+  if (!pending.length) { list.append(el('p', 'none', 'Nothing here.')); return; }
+  sentinel = el('div');
+  sentinel.style.height = '1px';
+  list.append(sentinel);
+  appendChunk();
+  while (pending.length && list.scrollHeight < keep + list.clientHeight) appendChunk();
+  list.scrollTop = keep;
+  watcher = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    appendChunk();
+    watcher.unobserve(sentinel);
+    if (pending.length) watcher.observe(sentinel);
+  }, { root: list, rootMargin: '400px' });
+  if (pending.length) watcher.observe(sentinel);
+}
+function appendChunk() {
+  const at = loadedId(S.block), slot = S.block;
+  let left = 200;
+  while (left && pending.length) {
+    const s = pending[0];
+    if (!s.grid) { const h = el('h3', '', s.title); h.style.setProperty('--g', s.col); s.grid = el('div', 'grid'); sentinel.before(h, s.grid); }
+    for (; left && s.at < s.items.length; s.at++, left--) {
+      const p = s.items[s.at], b = btn('pre' + (p.id === at ? ' on' : '') + (p.fav ? ' fav' : ''), null, () => loadPreset(slot, p), { 'data-n': p.id, 'aria-pressed': p.id === at });
+      b.append(el('span', '', p.name));
+      s.grid.append(b);
+    }
+    if (s.at >= s.items.length) pending.shift();
+  }
+}
+let marked = '';
+function markLoaded() {
+  const at = loadedId(S.block);
+  if (at === marked && $('list').querySelector('.on')) return;
+  marked = at;
+  for (const b of $('list').querySelectorAll('.pre')) { b.classList.toggle('on', b.dataset.n === at); b.setAttribute('aria-pressed', b.dataset.n === at); }
+}
+async function loadPreset(slot, p) {
+  const key = S.sel + slot + modOf(slot), was = S.sel;
+  heldUi.set('p' + S.sel + slot, { v: p.id, till: performance.now() + 4000 });
+  edited.delete(key); heldKeys.clear();
+  markLoaded(); updateHead(slot);
+  if (await p.load()) { heldUi.delete('p' + was + slot); markLoaded(); updateHead(slot); }
+}
+
+/* ---- column 3: editor ---- */
+const heads = {}, strips = {};
+function renderEditor(reveal) {
+  const host = $('blocks'), y = host.scrollTop, x = host.querySelector('.tabs')?.scrollLeft || 0;
+  for (const s of SLOTS) { delete strips[s]; delete heads[s]; }
+  host.replaceChildren(...SLOTS.map(block));
+  host.scrollTop = y;
+  const tabs = host.querySelector('.tabs');
+  if (tabs) tabs.scrollLeft = x;
+  if (reveal) host.querySelector('.open')?.scrollIntoView({ block: 'nearest' });
+  drawAll();
+}
+function block(slot) {
+  const id = modOf(slot), open = slot === S.block;
+  if (!id) {
+    const b = btn('add cmd', '+ ADD ' + SLOT_NAME[slot], () => { selectBlock(slot); openBrowser(slot); });
+    if (open) b.style.borderColor = 'var(--acc)';
+    return b;
+  }
+  const box = el('div', 'blk' + (open ? ' open' : ''), null, { 'data-slot': slot }), bh = el('div', 'bh'), pick = btn('pick', null, () => selectBlock(slot), { 'aria-expanded': open });
+  const h = heads[slot] = { preset: el('span', 'sub cut grow', '—'), tag: el('span', 'tag', 'EDITED') };
+  pick.append(el('span', 'sub mono', SLOT_NAME[slot]), el('b', 'cut', info(id).n), h.preset);
+  bh.append(pick, h.tag);
+  if (open) {
+    h.over = btn('cmd act', 'OVERWRITE', () => overwrite(slot));
+    h.del = btn('cmd act', 'DELETE', () => deletePreset(slot));
+    h.star = btn('act star', '★', () => star(slot));
+    bh.append(h.over, h.del, h.star);
+  }
+  box.append(bh);
+  updateHead(slot);
+  const d = dev[slot];
+  if (!d || d.mod !== id || !d.k || !d.open) { box.append(el('p', 'none', d && !d.k ? 'This module has no knob pages.' : 'Loading…')); return box; }
+  const pages = d.k.pages();
+  if (!pages.length) { if (open) box.append(el('p', 'none', 'This module has no knob pages.')); return box; }
+  if (!open && d.k.page() !== pages[0].at) d.k.goTo(pages[0].at);
+  if (open && pages.length > 1) {
+    const want = S.page[S.sel + slot + id], cur = pages.find((p) => p.name === want);
+    if (cur && d.k.page() !== cur.at) d.k.goTo(cur.at);
+    const tabs = el('div', 'tabs', null, { role: 'tablist' });
+    for (const p of pages) tabs.append(btn('cmd', p.name, () => { S.page[S.sel + slot + id] = p.name; d.k.goTo(p.at); d.k.tick(20); renderEditor(); }, { role: 'tab', 'aria-selected': p.at === d.k.page() }));
+    box.append(tabs);
+  }
+  box.append(strip(slot, d));
+  return box;
+}
+function updateHead(slot) {
+  const h = heads[slot];
+  if (!h) return;
+  const at = loadedId(slot), ed = isEdited(slot), own = at.startsWith('own|'), item = h.star && findItem(slot, at);
+  h.preset.textContent = nameOf(slot) || '—';
+  h.tag.hidden = !ed;
+  if (!h.star) return;
+  h.over.hidden = h.del.hidden = !own;
+  h.over.disabled = !ed;
+  const fav = !ed && !!item?.fav;
+  h.star.classList.toggle('fav', fav);
+  h.star.disabled = !ed && !!item && !item.star;
+  h.star.setAttribute('aria-pressed', fav);
+  h.star.setAttribute('aria-label', ed || !item ? 'Save as new preset' : 'Favorite');
+}
+const findItem = (slot, at) => (!at ? null : at.startsWith('own|') ? mineOf(slot).find((p) => p.id === at) : presetsOf(slot).flatMap((g) => g.items).find((p) => p.id === at)) || null;
+
+/* One row of eight, drawn by the Move's code. The fingers land on eight cells laid over it. */
+const off = document.createElement('canvas');
+off.width = KNOBS.STRIP_W; off.height = KNOBS.STRIP_H;
+const offG = off.getContext('2d'), image = offG.createImageData(KNOBS.STRIP_W, KNOBS.STRIP_H);
+function strip(slot, d) {
+  const box = el('div', 'strip'), cv = el('canvas', '', null, { 'aria-hidden': 'true' }), cells = el('div', 'cells8'), dpr = window.devicePixelRatio || 1;
+  const z = Math.max(1, Math.floor(Math.min($('blocks').clientWidth - 26, 660) * dpr / KNOBS.STRIP_W));      // whole device pixels: no blur
+  cv.width = KNOBS.STRIP_W * z; cv.height = KNOBS.STRIP_H * z;
+  box.style.width = cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
+  const list = Array.from({ length: 8 }, (_, i) => { const c = el('div', 'cell'), v = el('span'); c.append(v); touchCell(slot, d, i, c); cells.append(c); return { c, v, sig: '' }; });
+  box.append(cv, cells);
+  strips[slot] = { d, cv, list, box, last: '' };
+  return box;
+}
+function drawStrip(slot) {
+  const s = strips[slot];
+  if (!s) return;
+  s.d.k.draw(image.data, INK);
+  let h = 0;
+  for (let i = 3; i < image.data.length; i += 4) h = (h * 31 + (image.data[i] & 1)) | 0;
+  if (h !== s.hash) {
+    s.hash = h;
+    offG.putImageData(image, 0, 0);
+    const g = s.cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, s.cv.width, s.cv.height);
+    g.drawImage(off, 0, 0, s.cv.width, s.cv.height);
+  }
+  let any = false;
+  s.list.forEach(({ c, v }, i) => {
+    const cell = s.d.k.cell(i), sig = cell ? cell.name + '|' + cell.value : '';
+    if (cell?.dial) any = true;
+    if (sig === s.list[i].sig) return;
+    s.list[i].sig = sig;
+    c.hidden = !cell;
+    if (!cell) return;
+    const tap = cell.trigger || cell.flips || cell.list;
+    c.classList.toggle('door', !cell.turns && !tap);
+    for (const [k, x] of Object.entries({ role: tap || !cell.turns ? 'button' : 'slider', tabindex: 0, 'aria-label': cell.name, title: cell.name, 'aria-valuetext': cell.value, 'data-k': cell.key })) c.setAttribute(k, x);
+    v.textContent = cell.dial ? cell.value : '';
+  });
+  s.box.classList.toggle('vals', any);
+}
+function drawAll() { for (const s of SLOTS) drawStrip(s); }
+const PX = 5;       // finger travel for one detent of the Move's encoder
+function act(slot, fn) { gesture = true; try { return fn(); } finally { gesture = false; drawStrip(slot); } }
+function touchCell(slot, d, i, c) {
+  let st = null;
+  const turn = (n, fine) => act(slot, () => { for (let k = Math.abs(n); k > 0; k--) d.k.turn(i, Math.sign(n), fine); });
+  c.onpointerdown = (e) => { if (e.button) return; st = { at: e.clientX - e.clientY, x: e.clientX, y: e.clientY, moved: false }; c.setPointerCapture(e.pointerId); d.k.touch(i, true); drawStrip(slot); };
+  c.onpointermove = (e) => {
+    if (!st) return;
+    if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 5) return;
+    st.moved = true;
+    const cell = d.k.cell(i), px = cell?.list || cell?.flips ? PX * 4 : PX, n = Math.trunc((e.clientX - e.clientY - st.at) / px);
+    if (!n || cell?.trigger) return;                    // a button is pressed, never dragged
+    st.at += n * px;
+    turn(n, e.shiftKey);
+  };
+  const end = (tap) => { if (!st) return; const s = st; st = null; d.k.touch(i, false); if (tap && !s.moved) press(slot, d, i); drawStrip(slot); };
+  c.onpointerup = () => end(true);
+  c.onpointercancel = () => end(false);
+  c.onkeydown = (e) => {
+    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    if (step) { e.preventDefault(); turn(step, e.shiftKey); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(slot, d, i); }
+  };
+}
+/** A tap: a button fires, a switch flips, a list opens. A dial needs a drag. */
+function press(slot, d, i) {
+  const cell = d.k.cell(i);
+  if (!cell) return;
+  if (cell.trigger || cell.flips) { act(slot, () => d.k.click(i)); return; }
+  if (cell.list && cell.options.length) {
+    const at = cell.index, body = el('div', 'opts');
+    cell.options.forEach((o, n) => body.append(btn('', o, () => { $('dlg').close(); act(slot, () => d.k.pick(cell.key, n)); }, { 'aria-pressed': n === at })));
+    ask({ title: cell.name, body, buttons: [['CLOSE']] });
+    body.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
+  } else if (!cell.turns) toast(cell.name + ' opens on the Move.');
+}
+/* The page code reads one key a tick; the reads are local here, so it gets many. */
+setInterval(() => {
+  if (document.hidden) return;
+  for (const s of SLOTS) if (strips[s]) {
+    const d = strips[s].d, n = d.k.pages().length;
+    d.k.tick(10);
+    if (d.n !== undefined && d.n !== n) { d.n = n; renderEditor(); return; }        // a page appeared or left (visible_if)
+    d.n = n;
+    drawStrip(s);
+  }
+}, 70);
+
+function selectBlock(slot) {
+  if (S.block === slot) return;
+  S.block = slot;
+  delete seen.list;
+  paintPresets(); renderEditor(true); watch();
+}
+function star(slot) {
+  const item = findItem(slot, loadedId(slot)), id = modOf(slot);
+  if (!isEdited(slot) && item) { item.star?.(!item.fav); return; }
+  const taken = new Set([...presetsOf(slot).flatMap((g) => g.items), ...mineOf(slot)].map((p) => p.name.toLowerCase())), base = (nameOf(slot) || info(id).n).slice(0, 36);
+  let n = 2;
+  while (taken.has(`${base} ${n}`.toLowerCase())) n++;
+  ask({ title: 'SAVE AS NEW PRESET', text: 'The original is not changed.', input: `${base} ${n}`, buttons: [['CANCEL'], ['SAVE', async (name) => {
+    if (!name) return 'Type a name.';
+    if (taken.has(name.toLowerCase())) return 'That name already exists.';
+    const key = S.sel + slot + id, err = await op('ownSave', here({ slot, module: id, name }));
+    if (err) return err[0].toUpperCase() + err.slice(1);
+    edited.delete(key); heldUi.delete('p' + S.sel + slot);
+    toast('Saved: ' + name); updateHead(slot); markLoaded();
+  }]] });
+}
+async function overwrite(slot) {
+  const key = S.sel + slot + modOf(slot), name = ownAt(slot);
+  if (!await tell('ownOver', here({ slot, module: modOf(slot), name }))) { edited.delete(key); updateHead(slot); toast('Saved: ' + name); }
+}
+function deletePreset(slot) {
+  const name = ownAt(slot), args = here({ slot, module: modOf(slot), name });
+  if (name) confirmDo(`DELETE ${name}?`, 'Your preset is removed. The sound on the track stays.', 'DELETE', () => tell('ownDel', args));
+}
+
+/* ---- clips ---- */
+function renderClips() {
+  if (!D) return;
+  const i = S.sel, [exist, playing, queued] = D.clips[i], host = $('clips'), head = el('div', 'ch');
+  const had = host.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+  const hint = !S.clipMode ? (D.more.includes(i) ? 'This track has clips above 8: see them on the Move' : D.play ? 'Stop to move or delete' : '')
+    : S.clipMode === 'delete' ? 'Tap the clip to delete' : S.clipSrc < 0 ? `Tap the clip to ${S.clipMode}` : 'Tap an empty slot';
+  if (D.play && S.clipMode && S.clipMode !== 'copy') { S.clipMode = null; S.clipSrc = -1; }
+  head.append(el('h2', '', `CLIPS · TRACK ${i + 1}`), el('span', 'sub cut grow', hint, { 'aria-live': 'polite' }));
+  for (const mode of ['copy', 'move', 'delete']) {
+    const b = btn('cmd', mode.toUpperCase(), () => { S.clipMode = S.clipMode === mode ? null : mode; S.clipSrc = -1; renderClips(); }, { 'data-f': mode, 'aria-pressed': S.clipMode === mode });
+    b.disabled = mode !== 'copy' && D.play;
+    if (S.clipMode === mode) b.style.borderColor = 'var(--acc)';
+    head.append(b);
+  }
+  const cells = el('div', 'cells');
+  cells.style.setProperty('--c', TRACK_COL[i]);
+  for (let c = 0; c < CLIPS; c++) {
+    const has = !!(exist >> c & 1), on = has && D.play && playing === c, wait = queued === c, len = clipLen[i + '.' + c], bars = len ? Math.round(len / 16 * 100) / 100 : 0;
+    const b = btn('clip', null, () => tapClip(c), { 'data-f': 'c' + c, 'aria-label': `Clip ${c + 1}, ${has ? (bars ? bars + ' bars' : 'has notes') : 'empty'}${on ? ', playing' : ''}${wait ? ', queued' : ''}` });
+    b.classList.toggle('vac', !has); b.classList.toggle('on', on); b.classList.toggle('queued', wait); b.classList.toggle('src', S.clipSrc === c);
+    b.append(el('span', '', (on ? '▶ ' : '') + (c + 1)), el('small', '', has && bars ? `${bars} ${bars === 1 ? 'BAR' : 'BARS'}` : ''));
+    cells.append(b);
+  }
+  host.replaceChildren(head, cells);
+  if (had) host.querySelector(`[data-f="${had}"]`)?.focus();
+}
+function tapClip(c) {
+  const [exist, playing] = D.clips[S.sel], has = !!(exist >> c & 1), mode = S.clipMode;
+  if (mode === 'delete') { if (has) confirmDo(`DELETE CLIP ${c + 1}?`, `Track ${S.sel + 1}. You can undo it on the Move.`, 'DELETE', () => { S.clipMode = null; tell('clipDel', here({ slot: c })); renderClips(); }); return; }
+  if (mode) {
+    if (S.clipSrc < 0) { if (has) S.clipSrc = c; }
+    else if (!has) { tell(mode === 'move' ? 'clipMove' : 'clipCopy', here({ from: S.clipSrc, to: c })); S.clipMode = null; S.clipSrc = -1; }
+    else if (c === S.clipSrc) S.clipSrc = -1;
+    renderClips();
+  } else if (has) tell(D.play && playing === c ? 'trackStop' : 'clipLaunch', here({ slot: c }));
+}
+
+/* ---- device browser ---- */
+const family = (f) => f.replace(/-/g, ' ').toUpperCase();
+function openBrowser(slot) {
+  S.browse = slot; S.family = 'all'; S.bquery = ''; $('bsearch').value = '';
+  $('browser').hidden = false;
+  renderBrowser();
+  $('mods').scrollTop = 0;
+  $('bclose').focus({ preventScroll: true });
+}
+function closeBrowser() { S.browse = null; $('browser').hidden = true; }
+/** Put a module in a slot, and then `preset` (an item's `preset`, or a kit's "Category/Name"). */
+async function setDevice(slot, id, preset) {
+  const track = S.sel, kit = id === 'dr32' && preset;
+  closeBrowser();
+  S.block = slot;
+  toast(`Loading ${info(id).n}…`);
+  afterLoad = kit ? { track, run: () => { const cut = kit.indexOf('/'); op('kitList', { track }).then(() => setTimeout(() => tell('kitLoad', { track, cat: kit.slice(0, cut), name: kit.slice(cut + 1) }), 1200)); } } : null;
+  await tell('soundLoad', here({ at: slot, module: id, replace: true, ...(preset && !kit ? { preset } : {}) }));
+}
+function chooseModule(id) {
+  const slot = S.browse, now = modOf(slot);
+  if (now === id) closeBrowser();
+  else if (now) confirmDo(`REPLACE ${info(now).n}?`, 'You can undo it on the Move.', 'REPLACE', () => setDevice(slot, id));
+  else setDevice(slot, id);
+}
+const itemsOf = (id) => presetsOf(S.browse, id).flatMap((g) => g.items);
+function renderBrowser() {
+  const slot = S.browse, kind = SLOT_KIND[slot], now = modOf(slot);
+  const ids = (installed?.[kind] || Object.keys(CATALOG).filter((i) => CATALOG[i].k === kind)), list = ids.map((id) => ({ id, ...info(id) })).sort((a, b) => a.n.localeCompare(b.n));
+  $('btitle').textContent = 'CHOOSE ' + (kind === 'synth' ? 'A SYNTH' : kind === 'midi' ? 'A MIDI FX' : 'AN EFFECT');
+  $('bremove').hidden = !now;
+  const fams = ['all', ...[...new Set(list.map((m) => m.f))].sort()];
+  $('fams').replaceChildren(...fams.map((f) => btn('cmd', f === 'all' ? 'ALL' : family(f), () => { S.family = f; renderBrowser(); $('mods').scrollTop = 0; }, { 'aria-pressed': S.family === f })));
+  const q = S.bquery.toLowerCase(), out = [], names = (id) => listsOf(id).flatMap((l) => l.runs.flatMap((r) => r[2]));
+  const hit = (m) => [m.n, m.c, m.d, ...ownOf(m.id), ...names(m.id)].some((x) => (x || '').toLowerCase().includes(q));
+  if (kind === 'synth' && !q) {
+    const row = el('div', 'row');
+    for (const m of list) if (S.family === 'all' || m.f === S.family) for (const f of D.favs[m.id] || []) {
+      const [, idx, ...n] = f.split('|'), name = n.join('|'), item = m.id === 'dr32' ? null : itemsOf(m.id).find((p) => p.name === name && (p.preset.index === +idx || f[0] !== '|'));
+      const kit = m.id === 'dr32' && (snap.kits?.favs || []).find((k) => k.endsWith('/' + name));
+      if (!item && !kit) continue;
+      const b = btn('', null, () => setDevice(slot, m.id, kit || item.preset));
+      b.append(el('b', 'cut', name), el('span', 'sub cut', m.n));
+      row.append(b);
+    }
+    if (row.childElementCount) out.push(el('div', 'sub mono', '★ FAVORITES FROM ALL SYNTHS'), row);
+  }
+  const cards = el('div', 'cards');
+  for (const m of list) {
+    if ((S.family !== 'all' && m.f !== S.family) || (q && !hit(m))) continue;
+    const b = btn('card' + (now === m.id ? ' cur' : ''), null, () => chooseModule(m.id), { 'data-mod': m.id }), n = names(m.id).filter(Boolean).length;
+    b.append(el('b', 'cut', m.n));
+    if (m.c) b.append(el('em', 'cut', m.c));
+    b.append(el('span', 'sub cut', m.d), el('span', 'sub mono', m.id === 'dr32' ? 'KITS' : n === 0 ? 'KNOBS ONLY' : n + ' PRESETS'));
+    cards.append(b);
+  }
+  out.push(cards.childElementCount ? cards : el('p', 'none', 'No device matches.'));
+  $('mods').replaceChildren(...out);
+}
+
+/* ---- top bar and start ---- */
+function paintTop() {
+  $('dot').classList.toggle('ok', online);
+  $('conn').textContent = online ? 'CONNECTED' : pin ? 'CONNECTING' : 'NO PIN';
+  $('setname').textContent = sets[snap.open] || '';
+  $('bpm').textContent = D ? D.bpm + ' BPM' : '';
+  $('play').textContent = D?.play ? '■ STOP' : '▶ PLAY';
+  $('play').style.color = D?.play ? 'var(--acc)' : '';
+  if (!online) $('main').classList.add('off');
+}
+$('play').onclick = () => tell(D?.play ? 'transportStop' : 'transportPlay', { set: snap.open });
+$('forget').onclick = () => askPin('');
+$('search').oninput = (e) => { S.query = e.target.value; $('list').scrollTop = 0; renderList(); };
+$('change').onclick = () => openBrowser(S.block);
+$('fsel').onchange = (e) => { S.chip = e.target.value; $('list').scrollTop = 0; renderFilter(); renderList(); };
+$('bsearch').oninput = (e) => { S.bquery = e.target.value; renderBrowser(); $('mods').scrollTop = 0; };
+$('bclose').onclick = () => { closeBrowser(); $('change').focus(); };
+$('bremove').onclick = () => { const slot = S.browse; confirmDo(`REMOVE ${info(modOf(slot)).n}?`, 'You can undo it on the Move.', 'REMOVE', () => { closeBrowser(); tell('devClear', here({ slot })); }); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.browse && !$('dlg').open) closeBrowser(); });
+let resizing = 0;
+addEventListener('resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => renderEditor()); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { watched = ''; watch(); pullState(); pullLive(); } });
+setInterval(() => { if (!document.hidden) watch(); }, 10000);        // says again that this page is here (watch() keeps the pace)
+$('pin').onsubmit = (e) => { e.preventDefault(); pin = $('pinin').value.trim(); if (pin) stream(); };
+if (pin) stream(); else askPin();
+</script>
+</body>
+</html>
