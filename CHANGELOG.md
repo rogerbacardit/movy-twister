@@ -18,6 +18,10 @@ far. Earlier work is summarised in the timeline below for context.
 - **Hold Loop + a step to set the loop length.** Step 4 makes the loop 4 bars, step 16
   makes it 16, from where it already starts. Track view, ChordGen's tracks included.
   Selecting a bar, a range and the double-tap are now in the latched view (tap Loop).
+- **Hold Loop + Left / Right to move the loop.** A 1-bar loop on bar 1 becomes a 1-bar
+  loop on bar 2. Notes stay in their bars.
+- **Moving or shortening a loop while it plays stays in time.** A playhead left outside
+  the new loop used to restart at its first step, off the beat. ENGINE 0.109.0.
 - **USB OUT on every track.** Each track sends its notes, as they leave its MIDI FX,
   to a computer on its own MIDI channel, with clock and Start/Stop. On by default; the
   track menu (Shift + track button, knob 2) turns it. ENGINE 0.108.0.

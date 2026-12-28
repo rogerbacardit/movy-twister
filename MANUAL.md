@@ -1210,6 +1210,7 @@ length; **tap** it to latch the view, and the step row is a bar selector:
 | **Double-tap** a bar *(latched)* | Loop just that bar |
 | Press **two bars** *(latched)* | Loop the range between them, inclusive |
 | Hold **Loop** + jog | Grow or shrink the loop by whole bars |
+| Hold **Loop** + **Left / Right** | Move the loop one bar, same length |
 | **Shift + Step 15** | Double the loop — notes and length |
 
 **Holding Loop + a step** is the quick way to a length: step 1 is one bar, step 4
@@ -1219,6 +1220,11 @@ module uses the step row for itself too (ChordGen's roots): the row shows bars
 while Loop is down and goes back to the module when you let go. A module that
 takes Loop as well (Looper 606) keeps it, and in Session view Loop still means
 scenes.
+
+To loop another bar, **hold Loop and press Right**: a 1-bar loop on bar 1 becomes a
+1-bar loop on bar 2, and Left brings it back. The arrows on their own only change
+which bar you see. Notes stay in their bars. Do it while playing and the track
+jumps to the same place in the new bar, so it stays in time.
 
 Setting a window brings the view with it, so you are never left editing a bar
 that has just stopped playing.
@@ -2163,6 +2169,7 @@ behaviour you'd like — or, better, a PR.
 | **Hold Note/Session + step** | Jump to that track (pads, screen, knobs) while the step row stays a track selector — keep tapping to keep switching. Releasing keeps the last track you picked. |
 | **Loop** | Toggle the bar selector and the note view (knobs idle); hold + jog resizes the loop. See [The Loop view](#the-loop-view). |
 | **Hold Loop + step** | *(Track view)* Loop length in bars: step 4 = 4 bars, step 16 = 16. |
+| **Hold Loop + Left / Right** | *(Track view)* Move the loop one bar, same length. |
 | **Bar** *(Loop view latched)* | Press one bar to view it, two to loop that range, double-tap for a 1-bar loop. |
 | **Loop + Step 1 / 3 / 5 / 7 / 9 / 11 / 13 / 15** | *(Session view)* **Scenes 1-8** — launch a whole clip column, or build a song. Loop is a modifier only there: it does not latch the bar selector. |
 | **Left / Right** | Navigate bars — the loop's own bars plus one empty bar past its end (or nudge held steps). |

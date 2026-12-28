@@ -8,6 +8,7 @@
  * - Hold Loop + wheel → grow/shrink the loop by whole bars.
  * - Hold Loop + step N → the loop is N bars long, from its current start. The bar
  *                       gestures above are for the LATCHED view (tap Loop).
+ * - Hold Loop + < / >    → slide the loop one bar (loop-window.ts).
  *
  * The engine owns the loop window; this module only emits `loop`/`dbl`
  * commands and the optimistic mirror is corrected by the next status poll. */
@@ -19,12 +20,12 @@ import { trackLabel } from '../undo/label.js';
 import { seqCmd } from './engine.js';
 import { momentaryDown, momentaryGesture, momentaryUp } from './momentary.js';
 import { seqHeaderAnnounce, seqToast } from './render.js';
+import { MAX_BARS, setLoopBars } from './loop-window.js';
 import { songLoopHold } from './song.js';
 import { clipBars, loopStartBar, seqState } from './state.js';
 import { watchedTrack } from './watch.js';
 import { moduleOwnsLoopKnobs, moduleOwnsStepRow } from '../keyboard/module-input.js';
 
-const MAX_BARS = 16;
 /* Wall-clock, not tick-counted: the device tick rate is not a stable constant
  * (63-205 Hz observed, and it moves with load), so a tick-based window silently
  * swung from 0.29s to 0.95s depending on how busy the UI was. Same reasoning as
@@ -88,7 +89,7 @@ function moduleOwnsLoop(): boolean {
     return moduleOwnsStepRow() && moduleOwnsLoopKnobs();
 }
 
-/** Loop is down and the step row sets the loop's length. */
+/** Loop is down and it is Movy's: steps set the loop's length, < / > move it. */
 export function loopLengthHeld(): boolean {
     return held && !seqState.sessionMode && !moduleOwnsLoop();
 }
@@ -144,24 +145,6 @@ export function loopStepOn(bar: number): void {
 
 export function loopStepOff(bar: number): void {
     heldBars.delete(bar);
-}
-
-function setLoopBars(startBar: number, endBar: number): void {
-    const s = Math.max(0, Math.min(startBar, MAX_BARS - 1));
-    const e = Math.max(s, Math.min(endBar, MAX_BARS - 1));
-    const startStep = s * NUM_STEP_BUTTONS;
-    const lenStep = (e - s + 1) * NUM_STEP_BUTTONS;
-    undoableEdit('SET LOOP', trackLabel(watchedTrack()),
-        () => seqCmd(`loop ${watchedTrack()} ${startStep} ${lenStep}`));
-    // Optimistic mirror.
-    seqState.loopStart = startStep;
-    seqState.lenSteps = lenStep;
-    /* Keep the viewed bar inside the new window: a two-bar press or a wheel shrink
-     * used to leave barOffset outside it, so the step row then edited a bar that
-     * no longer plays. Clamping (rather than jumping to the start) keeps you as
-     * near as possible to where you were looking. */
-    seqState.barOffset = Math.max(s, Math.min(seqState.barOffset, e));
-    seqHeaderAnnounce(s === e ? `Loop ${s + 1}` : `Loop ${s + 1}-${e + 1}`);
 }
 
 /* Shift+Step 15: double the loop (notes + length). */

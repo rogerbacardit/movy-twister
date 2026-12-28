@@ -3751,6 +3751,17 @@ _log('\napp-loop: module step buttons + Loop knob');
     stepTap(6);
     eq('and the steps are the module\'s again', env.params['synth:step'], '6');
 
+    /* Loop + < / > outranks a module's own page arrows (ChordGen PERFORM). */
+    declareSteps({ step_buttons_param: 'step', step_bank_param: 'bank' });
+    env.params['synth:bank'] = '0';
+    seqState.lenSteps = 16; seqState.loopStart = 0;
+    engine.reset();
+    sendMidi([0xB0, CC_LOOP, 127]); sendMidi([0xB0, 63, 127]); sendMidi([0xB0, 63, 0]); advance(8);
+    eq('Loop + Right slides the loop to bar 2', engine.ops.some((o) => /^loop \d+ 16 16$/.test(o)), true);
+    eq('and the module\'s page stays', env.params['synth:bank'], '0');
+    sendMidi([0xB0, CC_LOOP, 0]); advance(2);
+    delete env.params['synth:bank'];
+
     /* With loop_knob_param (Looper 606) Loop stays the module's. */
     declareSteps({ step_buttons_param: 'step', loop_knob_param: 'loop_knob' });
     engine.reset();

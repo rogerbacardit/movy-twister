@@ -566,6 +566,23 @@ impl Engine {
         self.tracks[self.watch_track].active()
     }
 
+    /// `track`'s active clip has a new loop window. If it is the clip playing
+    /// and the playhead was left outside, fold it back IN TIME: left to the wrap
+    /// it would restart at the window's first step wherever the bar was, and the
+    /// track would run off the beat from there on. The jump is a new pass, as a
+    /// wrap is. A first take still growing its clip keeps its own rule.
+    pub fn loop_changed(&mut self, track: usize) {
+        let growing = self.recording && track == self.rec_track && self.rec_empty_start;
+        let t = &mut self.tracks[track];
+        if !self.playing || growing || t.playing_slot != Some(t.active_clip) {
+            return;
+        }
+        if t.fold_playhead() {
+            t.active_mut().release_pass_flags();
+            t.cycle = t.cycle.wrapping_add(1);
+        }
+    }
+
     /// Flip transport on and reset the clock, seeding each track's playhead
     /// to its playing clip's loop start. Leaves playing_slot selections
     /// untouched (used by both Play and Session launch).
@@ -2500,11 +2517,10 @@ impl Engine {
             /* A restore that shortens (or removes) the clip under the playhead
              * can leave pos_tick past its end, where the wrap test never fires
              * and the track plays silence forever. */
-            let len = t.playing().map(|c| c.length_ticks()).unwrap_or(0);
-            if len == 0 {
+            if t.playing().map_or(0, |c| c.length_ticks()) == 0 {
                 t.pos_tick = 0;
-            } else if t.pos_tick >= len {
-                t.pos_tick %= len;
+            } else {
+                t.fold_playhead();
             }
         }
         /* The UI's autosave only writes when the engine reports dirty; without
@@ -2913,6 +2929,58 @@ mod tests {
             e.tracks[0].pos_tick,
             len
         );
+    }
+
+    #[test]
+    fn a_loop_that_moves_keeps_the_playhead_in_time() {
+        let bar = 16 * TICKS_PER_STEP;
+        let mut e = playing_engine();
+        let mut out = Vec::new();
+        let at = |e: &mut Engine, cmd: &str, pos: u32| {
+            e.tracks[0].pos_tick = pos;
+            apply_batch(e, cmd, &mut Vec::new());
+            e.tracks[0].pos_tick
+        };
+        apply_batch(&mut e, "loop 0 0 64", &mut out);
+        // Shortened under the playhead: same place in the bar, not step 1.
+        assert_eq!(at(&mut e, "loop 0 0 16", 2 * bar + 100), 100);
+        // Slid right and left: the neighbouring bar, same place in it.
+        assert_eq!(at(&mut e, "loop 0 16 16", 100), bar + 100);
+        assert_eq!(at(&mut e, "loop 0 0 16", bar + 100), 100);
+        // Still inside the new window: untouched.
+        assert_eq!(at(&mut e, "loop 0 16 32", bar + 100), bar + 100);
+        // The jump is a new pass: notes already fired are owed again.
+        apply_batch(&mut e, "loop 0 0 64", &mut out);
+        for n in &mut e.tracks[0].active_mut().notes { n.fired = true; }
+        at(&mut e, "loop 0 0 16", 3 * bar);
+        assert!(e.tracks[0].active().notes.iter().all(|n| !n.fired));
+    }
+
+    #[test]
+    fn a_loop_moved_on_a_clip_that_is_not_playing_leaves_the_playhead() {
+        let mut e = playing_engine();
+        let mut out = Vec::new();
+        e.tracks[0].active_clip = 1;   // selected, not the one sounding
+        e.tracks[0].pos_tick = 100;
+        apply_batch(&mut e, "loop 0 32 16", &mut out);
+        assert_eq!(e.tracks[0].pos_tick, 100);
+    }
+
+    #[test]
+    fn undo_restore_folds_the_playhead_into_a_window_past_bar_one() {
+        let bar = 16 * TICKS_PER_STEP;
+        let mut e = playing_engine();
+        let mut out = Vec::new();
+        apply_batch(&mut e, "loop 0 32 32", &mut out);   // bars 3-4
+        let snap = e.undo_snapshot();
+        apply_batch(&mut e, "loop 0 0 16", &mut out);
+        e.tracks[0].pos_tick = 100;
+        assert!(e.undo_restore(&snap));
+        assert_eq!(e.tracks[0].pos_tick, 2 * bar + 100);
+        // Already inside: an undo elsewhere in the Set must not move it.
+        e.tracks[0].pos_tick = 3 * bar + 100;
+        assert!(e.undo_restore(&snap));
+        assert_eq!(e.tracks[0].pos_tick, 3 * bar + 100);
     }
 
     #[test]

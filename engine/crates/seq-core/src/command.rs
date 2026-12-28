@@ -560,6 +560,7 @@ fn apply_op(engine: &mut Engine, op: &str, out: &mut Vec<OutEvent>) {
                     engine.tracks[t as usize]
                         .active_mut()
                         .set_loop(s as u16, l as u16);
+                    engine.loop_changed(t as usize);
                 }
             }
         }

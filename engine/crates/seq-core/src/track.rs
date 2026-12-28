@@ -137,6 +137,20 @@ impl Track {
     }
 
     /// The selected clip (edit target).
+    /// Bring the playhead inside its clip's loop window after the window moved
+    /// out from under it, by whole loop lengths: it keeps its place in the bar,
+    /// so the track stays in time with the others. True = it moved.
+    pub fn fold_playhead(&mut self) -> bool {
+        let Some(c) = self.playing() else { return false };
+        let (start, len) = (c.loop_start_ticks(), c.length_ticks());
+        if len == 0 || (start..start + len).contains(&self.pos_tick) {
+            return false;
+        }
+        let off = (self.pos_tick as i64 - start as i64).rem_euclid(len as i64);
+        self.pos_tick = start + off as u32;
+        true
+    }
+
     pub fn active(&self) -> &Clip {
         &self.clips[self.active_clip]
     }

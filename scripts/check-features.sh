@@ -25,6 +25,7 @@ FEATURES=(
   "USB OUT per track|usbmap"
   "USB AUDIO: main out to a computer (Settings)|usbAudio"
   "Loop+step = loop length|loopLengthStep"
+  "Loop+arrows = move the loop|loopCanMove"
 )
 bad=0
 for f in "${FEATURES[@]}"; do

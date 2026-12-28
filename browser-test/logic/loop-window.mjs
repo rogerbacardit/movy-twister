@@ -203,6 +203,60 @@ export async function run() {
     resetSeqState(); resetLoopMode();
 }
 
+/* ── Loop held + Left/Right slides the loop ───────────────────────────────── */
+{
+    _log('\nLoop held + arrows slides the loop:');
+    const mock = await import('../mock-engine.mjs');
+    const { loopButton, resetLoopMode } = await import('../../dist/esm/seq/loop-mode.js');
+    const { seqHandleMidi } = await import('../../dist/esm/seq/router.js');
+    const { seqState, resetSeqState } = await import('../../dist/esm/seq/state.js');
+    mock.installMockEngine();
+    const LEFT = 62, RIGHT = 63;
+    const arrow = (cc) => { seqHandleMidi([0xB0, cc, 127], false); seqHandleMidi([0xB0, cc, 0], false); };
+
+    // A 1-bar loop on bar 1 → bar 2 → back.
+    resetSeqState(); resetLoopMode();
+    seqState.lenSteps = 16;
+    loopButton(true);
+    arrow(LEFT);
+    eq('bar 1 is the left wall', seqState.loopStart, 0);
+    arrow(RIGHT);
+    eq('right: the loop is bar 2', seqState.loopStart, 16);
+    eq('and still 1 bar long', seqState.lenSteps, 16);
+    eq('the view goes with it', seqState.barOffset, 1);
+    arrow(LEFT);
+    eq('left: back to bar 1', seqState.loopStart, 0);
+    eq('the view too', seqState.barOffset, 0);
+    loopButton(false);
+    eq('releasing Loop goes back to Note', seqState.loopMode, false);
+
+    // The far wall, and a length below a bar survives the trip.
+    resetSeqState(); resetLoopMode();
+    seqState.loopStart = 14 * 16; seqState.lenSteps = 32; seqState.barOffset = 14;
+    loopButton(true);
+    arrow(RIGHT);
+    eq('a loop ending on bar 16 stays put', seqState.loopStart, 14 * 16);
+    seqState.loopStart = 0; seqState.lenSteps = 7;
+    arrow(RIGHT);
+    eq('a 7-step loop moves', seqState.loopStart, 16);
+    eq('and is still 7 steps', seqState.lenSteps, 7);
+    resetSeqState();                                  // empty slot
+    arrow(RIGHT);
+    eq('an empty clip has no loop to move', seqState.loopStart, 0);
+    loopButton(false);
+
+    // Without Loop the arrows only navigate.
+    resetSeqState(); resetLoopMode();
+    seqState.lenSteps = 16;
+    const { navigateBar } = await import('../../dist/esm/seq/router-steps.js');
+    navigateBar(1);
+    eq('no Loop: the view moves', seqState.barOffset, 1);
+    eq('no Loop: the loop does not', seqState.loopStart, 0);
+
+    mock.uninstallMockEngine();
+    resetSeqState(); resetLoopMode();
+}
+
 /* ── first status adopts the clip's loop window ───────────────────────────── */
 {
     _log('\nfirst status adopts the loop window:');

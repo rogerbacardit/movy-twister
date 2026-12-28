@@ -22,6 +22,7 @@ import { sceneStepLed, songSceneRowActive } from './song.js';
 import { sessionButtonHeld, sessionStepLed, trackSelectActive } from './track-select.js';
 import { muteHeld } from './router-buttons.js';
 import { loopLengthHeld } from './loop-mode.js';
+import { loopCanMove } from './loop-window.js';
 import { loopEndBar, loopStartBar, occHasStep, seqState, stepInLoop } from './state.js';
 import { stepRecActive, stepRecCanGoLeft, stepRecHead } from './step-rec.js';
 import { cachedSetLED, cachedSetButtonLED, cachedSetAnimLED, ledFrameReset, seqLedsInvalidate } from './led-cache.js';
@@ -201,6 +202,9 @@ function paintAffordances(view: number, barOffset: number, maxOff: number, shift
         const canLeft = stepRecCanGoLeft();
         paint(CC_LEFT, stepRecArrowColor(-1, canLeft, blink));
         paint(CC_RIGHT, stepRecArrowColor(+1, canLeft, blink));
+    } else if (loopLengthHeld()) {   // Loop held: < / > slide the loop
+        paint(CC_LEFT, loopCanMove(-1) ? WHITE_DIM : WHITE_OFF);
+        paint(CC_RIGHT, loopCanMove(+1) ? WHITE_DIM : WHITE_OFF);
     } else {
         paint(CC_LEFT, arrowLedColor(-1, barOffset, maxOff));
         paint(CC_RIGHT, arrowLedColor(+1, barOffset, maxOff));
