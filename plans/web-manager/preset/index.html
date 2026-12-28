@@ -76,23 +76,32 @@ main>*{grid-row:1;min-height:0;display:flex;flex-direction:column}
 .none{color:var(--sub);padding:24px 8px;text-align:center}
 
 #blocks{flex:1;min-height:0;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
-.blk{flex:none;background:var(--card);border:1px solid var(--edge);border-radius:8px}
+.blk{flex:none;min-width:0;background:var(--card);border:1px solid var(--edge);border-radius:8px;container-type:inline-size}
+/* Every slot but the big one, side by side. */
+.rack{flex:none;display:grid;gap:6px}
 .blk.open{border-color:var(--acc)}
-.bh{display:flex;align-items:center;gap:6px;padding:0 4px 0 0}
-.bh .pick{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;background:none;border:0;text-align:left;line-height:36px;padding:0 8px}
+.bh{height:36px;display:flex;align-items:center;gap:6px;padding:0 4px 0 0}
+.bh .pick{flex:1;min-width:0;height:36px;display:flex;align-items:baseline;gap:8px;background:none;border:0;text-align:left;line-height:36px;padding:0 8px}
 .bh .pick>*{line-height:inherit}
-.bh .pick b{white-space:nowrap}
+.bh .pick>*{flex:none}
+.bh .pick b{flex:0 1 auto}
+.bh .pick .grow{flex:1 1 0}
+.acts{display:flex;gap:4px;padding:0 4px 4px}
+.acts .act{flex:1;height:32px;min-height:32px;padding:0 4px}
+@container (max-width:200px){.bh .tag{width:8px;height:8px;padding:0;border-radius:50%;font-size:0}.bh .pick{gap:5px;padding:0 2px 0 6px}}
 .tag{color:#000;background:#ff9f1c;border-radius:4px;padding:0 5px;font:700 11px/18px var(--mono);flex:none}
 .bh .act{min-height:32px;height:32px;padding:0 8px}
 .bh .star{width:36px;font-size:17px;padding:0}
 .bh .star.fav{background:#ffe14d;border-color:#ffe14d;color:#000}
-.add{flex:none;height:40px;border-style:dashed;color:var(--sub)}
-.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 6px 4px;scrollbar-width:none}
-.tabs button{flex:none;white-space:nowrap;background:none}
+.add{min-width:0;min-height:36px;padding:0 2px;border-style:dashed;color:var(--sub);white-space:normal;line-height:1.3}
+.tabs{display:flex;gap:4px;padding:0 6px 4px}
+.tabs button{flex:1 1 0;min-width:0;height:36px;padding:0 6px;background:none;line-height:14px}
+.tabs button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .tabs button[aria-selected=true]{border-color:var(--acc);color:var(--acc)}
-/* One knob for every block: eight to a row, drawn straight on the card. */
-.knobs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:2px 4px 6px;justify-items:center}
-.knobs canvas{image-rendering:pixelated;border-radius:6px;touch-action:none;cursor:ns-resize}
+/* One knob for every block, drawn straight on the card. Pages follow each other; the name of each sits on its knobs. */
+.knobs{display:grid;padding:0 4px 4px;justify-items:center;align-content:start}
+.knobs h4{justify-self:stretch;height:14px;margin:var(--air) 3px 0;border-top:1px solid var(--edge);font:11px/13px var(--mono);text-transform:uppercase;color:var(--sub)}
+.knobs canvas{display:block;image-rendering:pixelated;border-radius:6px;touch-action:none;cursor:ns-resize}
 .knobs canvas[role=button]{cursor:pointer}
 
 #clips{flex:none;height:96px;border-top:1px solid var(--line);padding:4px 6px 6px;display:flex;flex-direction:column;gap:4px}
@@ -188,13 +197,14 @@ const btn = (cls, text, onclick, attrs) => { const b = el('button', cls, text, {
 const SLOTS = ['midi_fx1', 'synth', 'fx1', 'fx2'];
 const SLOT_NAME = { midi_fx1: 'MIDI FX', synth: 'SYNTH', fx1: 'FX 1', fx2: 'FX 2' };
 const SLOT_KIND = { midi_fx1: 'midi', synth: 'synth', fx1: 'fx', fx2: 'fx' };
-const TRACK_COL = ['#4dd2ff', '#7b61ff', '#9be58a', '#ff5a5a', '#ff6ad5', '#ff9f1c', '#ffe14d', '#f2f2f2'];
+const [GRN, BLU, ORG, PUR] = ['#3ddc67', '#4d8dff', '#ff9f1c', '#a65cff'];
+const TRACK_COL = [GRN, BLU, ORG, PUR, BLU, ORG, PUR, GRN, ORG, PUR, GRN, BLU, PUR, GRN, BLU, ORG];      // src/seq/colors.ts
 const GROUP_COL = ['#4dd2ff', '#ff9f1c', '#9be58a', '#ff6ad5', '#7b61ff', '#ffe14d', '#ff5a5a', '#2ee6c5'];
 const M = DEMO.modules, TR = DEMO.tracks;
 const S = { view: 'preset', sel: 2, block: 'synth', playing: true, solo: -1, chip: 'all', query: '', listMod: null,
   clipMode: null, clipSrc: -1, queued: new Map(), browse: null, family: 'all', bquery: '' };
 
-const colOf = (i) => TRACK_COL[i % 8];
+const colOf = (i) => TRACK_COL[i];
 const slotOf = (key) => TR[S.sel].chain[key];
 const cur = () => slotOf(S.block);
 const favs = (id) => DEMO.favs[id] || (DEMO.favs[id] = []);
@@ -369,51 +379,164 @@ function loadPreset(name) {
 
 /* ---- column 3: editor ---- */
 const heads = {};
+/* Sizes in px, as the CSS draws them: a knob's column, a row with its section names, a card without its knobs. */
+const COL = 55, ROW = 90, CARD = 42, TABS = 40, ACTS = 36, GAP = 6;
+const count = (pages) => pages.reduce((n, p) => n + p.knobs.length, 0);
+const sum = (a) => a.reduce((n, x) => n + x, 0);
+/* Joins whole pages into sheets of up to `room` knobs. A knob that two pages share shows once per sheet. */
+function sheets(pages, room) {
+  const out = [];
+  let seen;
+  const fresh = (p) => p.knobs.filter((c, i, all) => !seen.has(c.k) && all.findIndex((x) => x.k === c.k) === i);
+  for (const p of pages) {
+    if (!out.length || count(out[out.length - 1]) + fresh(p).length > room) { out.push([]); seen = new Set(); }
+    const knobs = fresh(p);
+    for (const c of knobs) seen.add(c.k);
+    if (knobs.length) out[out.length - 1].push({ name: p.name, knobs });
+  }
+  return out;
+}
+/* The rack: the fewest rows that hold what each module needs; spare columns go to whoever hides most knobs. */
+function fitRack(mods, cols) {
+  if (!mods.length) return { rows: 0, w: [] };
+  const min = Math.min(3, Math.floor(cols / mods.length));
+  for (let rows = 1; ; rows++) {
+    const w = mods.map((m) => Math.max(min, Math.ceil(m.need / rows)));
+    if (sum(w) > cols) continue;
+    for (let left = cols - sum(w); left > 0; left--) {
+      const hid = mods.map((m, i) => m.n - w[i] * rows), top = Math.max(...hid);
+      if (top <= 0) break;
+      w[hid.indexOf(top)]++;
+    }
+    return { rows, w };
+  }
+}
+/* One module gets the big card with all its pages, the others share the rack. The big one is the synth, unless the
+   selected module is too large to show whole in the rack. */
+function plan(width, height) {
+  const cols = Math.max(8, Math.floor((width - 10) / COL));
+  const mods = SLOTS.filter(slotOf).map((key) => {
+    const all = sheets(M[slotOf(key).mod].pages, Infinity)[0] || [], main = all.length ? all[0].knobs.length : 0;
+    return { key, all, n: count(all), main, need: main };
+  });
+  if (!mods.length) return { cols, rack: [], rows: 0, w: [] };
+  const rackFor = (big) => {
+    const rack = mods.filter((m) => m !== big);
+    return { big, rack, ...fitRack(rack, cols - (rack.length ? SLOTS.length - mods.length : 0)) };
+  };
+  const open = mods.find((m) => m.key === S.block);
+  const usual = mods.find((m) => m.key === 'synth') || mods.reduce((a, m) => (m.n > a.n ? m : a));
+  let p = rackFor(usual);
+  if (open && open !== usual) {
+    const rows = Math.max(2, p.rows);
+    open.need = open.n;
+    p = rackFor(usual);
+    if (p.rows > rows) p = rackFor(open);
+  }
+  const acts = open && open !== p.big && mine(slotOf(open.key).mod).includes(slotOf(open.key).preset) ? ACTS : 0;
+  const rackH = p.rack.length ? GAP + CARD + p.rows * ROW + acts : mods.length < SLOTS.length ? GAP + 36 : 0;
+  const free = height - rackH - CARD, room = Math.max(1, Math.floor(free / ROW));
+  p.sheets = sheets(p.big.all, cols * room);
+  p.bigRows = Math.ceil(p.big.n / cols);
+  if (p.sheets.length > 1) {
+    p.bigRows = Math.max(2, Math.floor((free - TABS) / ROW));
+    p.sheets = sheets(M[slotOf(p.big.key).mod].pages, cols * p.bigRows);
+  }
+  /* Height the big card leaves over shows more of the rack, and what is left then spaces the rows. */
+  let left = free - p.bigRows * ROW - (p.sheets.length > 1 ? TABS : 0);
+  for (; left >= ROW && p.rack.some((m, i) => m.n > p.w[i] * p.rows); left -= ROW) p.rows++;
+  p.air = Math.max(0, Math.min(10, Math.floor(left / (p.bigRows + p.rows || 1))));
+  return { cols, ...p };
+}
+let drawn = '';
+const sizeOf = (host) => host.clientWidth + 'x' + host.clientHeight + '@' + devicePixelRatio;
 function renderEditor(reveal) {
-  const host = $('blocks'), y = host.scrollTop;
-  host.replaceChildren(...SLOTS.map(block));
+  const host = $('blocks'), y = host.scrollTop, p = plan(host.clientWidth - 12, host.clientHeight - 12);
+  drawn = sizeOf(host);
+  for (const key of SLOTS) delete heads[key];
+  const rack = el('div', 'rack'), tracks = [];
+  for (const key of SLOTS) {
+    if (key === p.big?.key) continue;
+    const i = p.rack.findIndex((m) => m.key === key);
+    rack.append(i < 0 ? addTile(key) : rackBlock(p.rack[i], p.w[i], p.rows));
+    tracks.push(`minmax(0,${i < 0 ? 1 : p.w[i]}fr)`);
+  }
+  rack.style.gridTemplateColumns = tracks.join(' ');
+  host.style.setProperty('--air', (p.air || 0) + 'px');
+  host.replaceChildren(...(p.big ? [bigBlock(p)] : []), rack);
   host.scrollTop = y;
   if (reveal) host.querySelector('.open')?.scrollIntoView({ block: 'nearest' });
 }
-function block(key) {
-  const slot = slotOf(key), open = key === S.block;
-  delete heads[key];
-  if (!slot) {
-    const b = btn('add cmd', '+ ADD ' + SLOT_NAME[key], () => { selectBlock(key); openBrowser(key); });
-    if (open) b.style.borderColor = 'var(--acc)';
-    return b;
-  }
-  const m = M[slot.mod], box_ = el('div', 'blk' + (open ? ' open' : ''), null, { 'data-slot': key });
-  const bh = el('div', 'bh'), pick = btn('pick', null, () => selectBlock(key), { 'aria-expanded': open });
+function addTile(key) {
+  const b = btn('add cmd', '+ ' + SLOT_NAME[key], () => { selectBlock(key); openBrowser(key); }, { 'aria-label': 'Add ' + SLOT_NAME[key] });
+  if (key === S.block) b.style.borderColor = 'var(--acc)';
+  return b;
+}
+/* The card and its title; `hidden` is how many knobs do not show. */
+function card(key, inRack, hidden) {
+  const slot = slotOf(key), open = key === S.block, m = M[slot.mod];
+  const box_ = el('div', 'blk' + (open ? ' open' : ''), null, { 'data-slot': key });
+  const bh = el('div', 'bh'), pick = btn('pick', null, () => selectBlock(key), { 'aria-pressed': open });
   const h = { preset: el('span', 'sub cut grow', slot.preset || '—'), tag: el('span', 'tag', 'EDITED') };
   pick.append(el('span', 'sub mono', SLOT_NAME[key]), el('b', 'cut', m.name), h.preset);
+  if (hidden > 0) pick.append(el('span', 'sub mono', '+' + hidden, { 'aria-label': hidden + ' more knobs' }));
   bh.append(pick, h.tag);
+  box_.append(bh);
   if (open) {
     if (mine(slot.mod).includes(slot.preset)) {
       h.over = btn('cmd act', 'OVERWRITE', () => { slot.edited = false; updateHead(key); });
-      bh.append(h.over, btn('cmd act', 'DELETE', () => deletePreset(slot)));
+      const acts = inRack ? el('div', 'acts') : bh;
+      acts.append(h.over, btn('cmd act', 'DELETE', () => deletePreset(slot)));
+      if (inRack) box_.append(acts);
     }
     h.star = btn('act star', '★', () => star(key));
     bh.append(h.star);
   }
   heads[key] = h;
-  box_.append(bh);
   updateHead(key);
-  if (!m.pages.length) {
-    if (open) box_.append(el('p', 'none', 'No knobs mapped for this module.'));
-    return box_;
-  }
-  const page = open ? Math.min(slot.page || 0, m.pages.length - 1) : 0;
-  if (open) {
+  if (!m.pages.length) box_.append(el('p', 'none', 'No knobs mapped for this module.'));
+  return box_;
+}
+function rackBlock(m, w, rows) {
+  const box_ = card(m.key, true, m.n - w * rows);
+  if (m.n) box_.append(knobGrid(m.key, m.all, Math.min(w, m.n), w * rows));
+  return box_;
+}
+function bigBlock(p) {
+  const key = p.big.key, slot = slotOf(key), box_ = card(key, false, 0);
+  if (!p.big.n) return box_;
+  const at = Math.min(slot.sheet || 0, p.sheets.length - 1);
+  if (p.sheets.length > 1) {
     const tabs = el('div', 'tabs', null, { role: 'tablist' });
-    m.pages.forEach((p, i) => tabs.append(btn('cmd', p.name, () => { slot.page = i; const x = tabs.scrollLeft; renderEditor(); $('blocks').querySelector('.tabs').scrollLeft = x; },
-      { role: 'tab', 'aria-selected': i === page })));
+    p.sheets.forEach((pages, i) => {
+      const b = btn('cmd', null, () => { slot.sheet = i; renderEditor(); }, { role: 'tab', 'aria-selected': i === at });
+      b.append(el('span', '', pages.map((g) => g.name).join(' · ')));
+      tabs.append(b);
+    });
     box_.append(tabs);
   }
-  const grid = el('div', 'knobs');
-  grid.append(...m.pages[page].knobs.slice(0, 8).map((c) => knob(key, slot, c)));
+  const grid = knobGrid(key, p.sheets[at], Math.min(p.cols, Math.max(8, p.big.n)), Infinity);
+  if (p.sheets.length > 1) grid.style.minHeight = p.bigRows * (ROW + p.air) + 4 + 'px';   // tabs do not move the rack
   box_.append(grid);
   return box_;
+}
+/* Pages one after another, `cols` to a row, up to `max` knobs. A page cut by the end of a row repeats its name. */
+function knobGrid(key, pages, cols, max) {
+  const grid = el('div', 'knobs'), slot = slotOf(key);
+  grid.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+  let at = 0;
+  for (const g of pages) for (let i = 0; i < g.knobs.length && at < max; i++, at++) {
+    const col = at % cols, row = Math.floor(at / cols) * 2 + 1;
+    if (!i || !col) {
+      const name = el('h4', 'cut', g.name);
+      name.style.gridArea = `${row} / ${col + 1} / auto / span ${Math.min(g.knobs.length - i, cols - col, max - at)}`;
+      grid.append(name);
+    }
+    const cv = knob(key, slot, g.knobs[i], g.name);
+    cv.style.gridArea = `${row + 1} / ${col + 1}`;
+    grid.append(cv);
+  }
+  return grid;
 }
 function updateHead(key) {
   const h = heads[key], slot = slotOf(key);
@@ -428,9 +551,9 @@ function updateHead(key) {
     h.star.setAttribute('aria-label', slot.edited ? 'Save as new preset' : 'Favorite');
   }
 }
-function knob(key, slot, c) {
+function knob(key, slot, c, group) {
   const tap = !!(c.sw || c.opts), z = 2, W = 27, H = 38, dpr = Math.max(1, Math.round(devicePixelRatio || 1));
-  const cv = el('canvas', '', null, { tabindex: 0, role: tap ? 'button' : 'slider', 'aria-label': c.name, 'data-k': c.k });
+  const cv = el('canvas', '', null, { tabindex: 0, role: tap ? 'button' : 'slider', 'aria-label': group + ' ' + c.name, 'data-k': c.k });
   cv.width = W * z * dpr; cv.height = H * z * dpr;
   cv.style.width = W * z + 'px'; cv.style.height = H * z + 'px';
   const draw = () => {
@@ -658,8 +781,7 @@ $('bremove').onclick = () => {
   confirmDo(`REMOVE ${M[slot.mod].name}?`, 'You can undo it on the Move.', 'REMOVE', () => { TR[S.sel].chain[key] = null; closeBrowser(); renderAll(); });
 };
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.browse && !$('dlg').open) closeBrowser(); });
-let resizing = 0;
-addEventListener('resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => renderEditor()); });
+new ResizeObserver(() => { const host = $('blocks'); if (host.clientHeight && sizeOf(host) !== drawn) requestAnimationFrame(() => renderEditor()); }).observe($('blocks'));
 renderPlay();
 renderAll();
 </script>
