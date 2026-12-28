@@ -77,29 +77,38 @@ main>*{grid-row:1;min-height:0;display:flex;flex-direction:column}
 .none{color:var(--sub);padding:24px 8px;text-align:center}
 
 #blocks{flex:1;min-height:0;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
-.blk{flex:none;background:var(--card);border:1px solid var(--edge);border-radius:8px}
+.blk{flex:none;min-width:0;background:var(--card);border:1px solid var(--edge);border-radius:8px;container-type:inline-size}
+/* Every slot but the big one, side by side. */
+.rack{flex:none;display:grid;gap:6px}
 .blk.open{border-color:var(--acc)}
-.bh{display:flex;align-items:center;gap:6px;padding:0 4px 0 0}
-.bh .pick{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;background:none;border:0;text-align:left;line-height:36px;padding:0 8px}
+.bh{height:36px;display:flex;align-items:center;gap:6px;padding:0 4px 0 0}
+.bh .pick{flex:1;min-width:0;height:36px;display:flex;align-items:baseline;gap:8px;background:none;border:0;text-align:left;line-height:36px;padding:0 8px}
 .bh .pick>*{line-height:inherit}
-.bh .pick b{white-space:nowrap}
+.bh .pick>*{flex:none}
+.bh .pick b{flex:0 1 auto}
+.bh .pick .grow{flex:1 1 0}
+.acts{display:flex;gap:4px;padding:0 4px 4px}
+.acts .act{flex:1;height:32px;min-height:32px;padding:0 4px}
+@container (max-width:200px){.bh .tag{width:8px;height:8px;padding:0;border-radius:50%;font-size:0}.bh .pick{gap:5px;padding:0 2px 0 6px}}
 .tag{color:#000;background:#ff9f1c;border-radius:4px;padding:0 5px;font:700 11px/18px var(--mono);flex:none}
 .bh .act{min-height:32px;height:32px;padding:0 8px}
 .bh .star{width:36px;font-size:17px;padding:0}
 .bh .star.fav{background:#ffe14d;border-color:#ffe14d;color:#000}
-.add{flex:none;height:40px;border-style:dashed;color:var(--sub)}
-.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 6px 4px;scrollbar-width:none}
-.tabs button{flex:none;white-space:nowrap;background:none}
+.add{min-width:0;min-height:36px;padding:0 2px;border-style:dashed;color:var(--sub);white-space:normal;line-height:1.3}
+.tabs{display:flex;gap:4px;padding:0 6px 4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:1 1 0;min-width:84px;height:40px;padding:0 6px;background:none;line-height:14px}
+.tabs button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .tabs button[aria-selected=true]{border-color:var(--acc);color:var(--acc)}
-/* One strip for every block: the Move's own drawing (knobs.js), both of its rows side by side. */
-.strip{position:relative;margin:2px auto 6px}
-.strip canvas{display:block;image-rendering:pixelated}
-.strip .cells8{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr)}
-.strip .cell{touch-action:none;cursor:ns-resize;border-radius:6px;position:relative}
-.strip .cell[role=button]{cursor:pointer}
-.strip .cell.door{cursor:default}
-.strip .cell span{position:absolute;top:100%;left:-6px;right:-6px;text-align:center;font:10px/14px var(--mono);color:var(--sub);white-space:nowrap;overflow:hidden}
-.strip.vals{margin-bottom:18px}
+/* The Move's own drawing (knobs.js), cell by cell. Pages follow each other; the name of each sits on its knobs. */
+.knobs{display:grid;padding:0 4px 4px;justify-items:center;align-content:start}
+.knobs h4{justify-self:stretch;height:14px;margin:var(--air) 3px 0;border-top:1px solid var(--edge);font:11px/13px var(--mono);text-transform:uppercase;color:var(--sub)}
+.unit{position:relative;height:62px}
+.unit canvas{display:block;width:100%;height:48px;image-rendering:pixelated}
+.cell{position:absolute;top:0;width:64px;height:62px;touch-action:none;cursor:ns-resize;border-radius:6px}
+.cell[role=button]{cursor:pointer}
+.cell.door{cursor:default}
+.cell span{position:absolute;bottom:0;left:0;right:0;text-align:center;font:10px/14px var(--mono);color:var(--sub);white-space:nowrap;overflow:hidden}
+
 #clips{flex:none;height:96px;border-top:1px solid var(--line);padding:4px 6px 6px;display:flex;flex-direction:column;gap:4px}
 .ch{display:flex;align-items:center;gap:6px;height:36px}
 .ch h2{font-size:11px}
@@ -197,7 +206,7 @@ const GROUP_COL = ['#4dd2ff', '#ff9f1c', '#9be58a', '#ff6ad5', '#7b61ff', '#ffe1
 const INK = [232, 228, 216];
 
 let snap = {}, D = null, vals = {}, valsTrack = -1, installed = null, sets = {}, clipLen = {}, online = false;
-const S = { sel: Math.max(0, (parseInt(new URLSearchParams(location.search).get('track'), 10) || 0) - 1), block: 'synth', chip: 'all', query: '', listKey: '', page: {}, clipMode: null, clipSrc: -1, browse: null, family: 'all', bquery: '' };
+const S = { sel: Math.max(0, (parseInt(new URLSearchParams(location.search).get('track'), 10) || 0) - 1), block: 'synth', chip: 'all', query: '', listKey: '', sheet: {}, clipMode: null, clipSrc: -1, browse: null, family: 'all', bquery: '' };
 let follow = !new URLSearchParams(location.search).has('track');      // until told otherwise, show the Move's own track
 const edited = new Set(), dev = {}, devRev = [0, 0, 0, 0];
 
@@ -260,19 +269,25 @@ function askPin(msg) { running++; pin = ''; save('movyPin', ''); online = false;
 /* What the Move must keep reading: the names of what is loaded and every key the knobs asked for lately. */
 const asked = new Map(), KEY = /^(midi_fx1|synth|fx1|fx2):[\w:.-]{1,80}$/;
 let watched = '', watchT = 0, watchAt = 0;
+/* What is left out first when there is too much: the dots that say an LFO moves a knob. */
+const rank = (k) => (k.endsWith(':modulated') ? 2 : 0) + (k.startsWith(S.block + ':') ? 0 : 1);
 function watch() {
   if (!online || watchT) return;
   watchT = setTimeout(() => {
     watchT = 0;
     const now = performance.now(), base = [];
     for (const s of SLOTS) for (const l of listsOf(modOf(s))) { base.push(s + ':' + l.key); if (l.name) base.push(s + ':' + l.name); }
-    const recent = [...asked].filter(([k, t]) => now - t < 4000 && !base.includes(k)).sort((a, b) => (b[0].startsWith(S.block + ':') - a[0].startsWith(S.block + ':')) || (a[0] < b[0] ? -1 : 1)).map(([k]) => k);
-    let keys = [...base, ...recent].slice(0, 80);
-    while (JSON.stringify(keys).length > 3800) keys.pop();
+    const recent = [...asked].filter(([k, t]) => now - t < 4000 && !base.includes(k)).map(([k]) => k).sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+    const keys = [...base, ...recent].slice(0, 192);           // web-dev.ts MAX_KEYS
     const sig = S.sel + '|' + [...keys].sort().join();
     if (sig === watched && now - watchAt < 45000) return;
     watched = sig; watchAt = now;
-    op('devWatch', { track: S.sel, keys }).then((err) => { if (err) watched = ''; });
+    /* An op holds 4 KB: a long list goes in several, each adding to the one before. */
+    for (let i = 0, add = false; i < keys.length || !add; add = true) {
+      const part = [];
+      for (let n = 0; i < keys.length && (n += keys[i].length + 3) < 3600; i++) part.push(keys[i]);
+      op('devWatch', { track: S.sel, keys: part, ...(add ? { add } : {}) }).then((err) => { if (err) watched = ''; });
+    }
   }, 60);
 }
 
@@ -380,12 +395,12 @@ function paintPresets() {
   const id = modOf(S.block), k = id === 'dr32' ? kitsHere() : null;
   if (changed('list', [S.sel, S.block, id, k && [k.ready, k.list, k.favs], D?.favs[id], ownOf(id), snap.own?.favs[id]])) { renderPresetHead(); renderFilter(); renderList(); }
   markLoaded();
-  if (changed('blocks', [S.sel, D?.tracks[S.sel]?.m, SLOTS.map((s) => ownOf(modOf(s)))])) renderEditor();
+  if (changed('blocks', [S.sel, D?.tracks[S.sel]?.m, SLOTS.map((s) => [ownOf(modOf(s)), !!ownAt(s)])])) renderEditor();
   SLOTS.forEach(updateHead);
 }
 function onValues() {
   markLoaded(); SLOTS.forEach(updateHead);
-  for (const s of SLOTS) if (dev[s]?.k) { dev[s].k.regate(); if (!dev[s].open && settle(s)) renderEditor(); }
+  for (const s of SLOTS) if (dev[s]?.k) { dev[s].k.regate(); for (const v of dev[s].views.values()) v.regate(); if (!dev[s].open && settle(s)) renderEditor(); }
 }
 /* A page list is shown once the params that gate it are known: DR32 has 52 pages, 8 of them for the pad in hand. */
 function settle(slot) {
@@ -394,9 +409,7 @@ function settle(slot) {
   const keys = d.k.gates();
   for (const k of keys) getKey(d, slot, k);
   if (keys.length && !keys.every((k) => valsTrack === d.t && k in vals) && performance.now() - d.born < 1500) return false;
-  d.k.regate(); d.k.tick(60);
-  const p = d.k.pages(), first = p.find((x) => x.name === S.page[d.t + slot + d.mod]) || p[0];
-  if (first) d.k.goTo(first.at);
+  d.k.regate(); d.k.tick(60); relayout(d);
   return d.open = true;
 }
 
@@ -404,11 +417,12 @@ function settle(slot) {
 function onContract(slot, c) {
   if (c.t !== S.sel) return;
   if (!c.mod) { delete dev[slot]; renderEditor(); return; }
-  const same = dev[slot] && dev[slot].t === c.t && dev[slot].mod === c.mod, d = same ? dev[slot] : (dev[slot] = { t: c.t, mod: c.mod, born: performance.now() });
-  d.c = c;
+  const same = dev[slot] && dev[slot].t === c.t && dev[slot].mod === c.mod, d = same ? dev[slot] : (dev[slot] = { t: c.t, mod: c.mod, born: performance.now(), pages: [] });
+  d.c = c; d.views = new Map();
   KNOBS.useCanvas(slot, c.canvas);
-  if (!same) d.k = KNOBS.createDevice(slot, { get: (k) => getKey(d, slot, k), set: (k, v) => setKey(slot, k, v) });
-  try { d.k.load(c.t); d.k.tick(20); } catch (e) { console.warn(slot, c.mod, e); d.k = null; }
+  d.io ||= { get: (k) => getKey(d, slot, k), set: (k, v) => setKey(slot, k, v) };
+  if (!same) d.k = KNOBS.createDevice(slot, d.io);
+  try { d.k.load(c.t); d.k.tick(20); if (d.open) { d.k.regate(); d.k.tick(60); relayout(d); } } catch (e) { console.warn(slot, c.mod, e); d.k = null; }
   if (d.k && !settle(slot)) setTimeout(() => { if (dev[slot] === d && !d.open && settle(slot)) renderEditor(); }, 1600);
   renderEditor();
 }
@@ -455,8 +469,16 @@ const confirmDo = (title, text, label, fn) => ask({ title, text, buttons: [['CAN
 /* ---- column 1: tracks ---- */
 const silent = (t) => muted(t) || (soloed() >= 0 && soloed() !== t);
 let dragging = false;
+/* A list rebuilt between a finger going down and up loses the tap: it waits for the finger. */
+let pressed = false, pressT = 0;
+const late = new Set(), waits = (fn) => pressed && !!late.add(fn);
+function release() { pressed = false; clearTimeout(pressT); const fns = [...late]; late.clear(); setTimeout(() => fns.forEach((fn) => fn()), 0); }
+addEventListener('pointerdown', () => { clearTimeout(pressT); pressed = true; }, true);
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { clearTimeout(pressT); pressT = setTimeout(release, 60); }, true);   // its click comes first
+addEventListener('click', release, true);
+addEventListener('blur', release);
 function renderTracks() {
-  if (dragging || !D) return;
+  if (dragging || !D || waits(renderTracks)) return;
   const host = $('tracks'), had = host.contains(document.activeElement) ? document.activeElement.dataset.f : null;
   host.replaceChildren(...D.tracks.map((t, i) => {
     const syn = t?.m[1], used = !!t && t.m.some(Boolean), name = !t ? '…' : syn ? info(syn).n : used ? info(t.m.find(Boolean)).n : 'EMPTY', vol = shown('v' + i, t ? t.v : [0, '']);
@@ -537,6 +559,7 @@ function renderFilter() {
   $('fname').textContent = opts.find(([id]) => id === S.chip)?.[1] || '';
 }
 function renderList() {
+  if (waits(renderList)) return;
   const list = $('list'), keep = list.scrollTop, id = modOf(S.block), groups = presetsOf(S.block), own = mineOf(S.block);
   watcher?.disconnect();
   list.replaceChildren();
@@ -593,51 +616,229 @@ async function loadPreset(slot, p) {
 }
 
 /* ---- column 3: editor ---- */
-const heads = {}, strips = {};
+/* As dense as the screen allows (plans/2026-12-28-web-song-preset.md). One module has the big card with all its
+ * pages, one after another; tabs come only when they do not fit. The others share a rack below it. */
+const heads = {}, shows = {};
+/* Sizes in px, as the CSS draws them: a knob, a row with its section names, a card without its knobs. */
+const COL = 64, ROW = 76, CARD = 42, TABS = 44, ACTS = 36, GAP = 6;
+const sum = (a) => a.reduce((n, x) => n + x, 0);
+const cellsOf = (pages) => sum(pages.flatMap((p) => p.units.map((u) => u.n)));
+const title = (page) => page.name.replace(/ - \d+$/, '');            // "Voice - 2" goes on where "Voice" ends
+/** Where each unit goes, page after page. A picture is cut by the end of a row only when no row could hold it. */
+function flow(pages, cols, max = Infinity) {
+  const out = [];
+  let row = 0, col = 0, hidden = 0;
+  for (const page of pages) for (const u of page.units) for (let k = 0; k < u.n;) {
+    const n = Math.min(u.n - k, cols);
+    if (col + n > cols) { row++; col = 0; }
+    if (row < max) out.push({ page, i: u.i + k, n, row, col }); else hidden += n;
+    col += n; k += n;
+  }
+  return { out, hidden, rows: out.length ? out[out.length - 1].row + 1 : 0 };
+}
+/** Joins whole pages into sheets that fit in `room` rows. What two pages share shows once per sheet. */
+function sheets(pages, cols, room) {
+  const out = [];
+  let seen;
+  const fresh = (p) => ({ ...p, units: p.units.filter((u) => !u.keys.every((k) => seen.has(k))) });
+  for (const p of pages) {
+    if (!out.length || flow([...out[out.length - 1], fresh(p)], cols).rows > room) { out.push([]); seen = new Set(); }
+    const page = fresh(p);
+    for (const u of page.units) for (const k of u.keys) seen.add(k);
+    if (page.units.length) out[out.length - 1].push(page);
+  }
+  return out;
+}
+/** The fewest rows that hold what each module needs; spare columns go to whoever hides most knobs. */
+function fitRack(mods, cols) {
+  if (!mods.length) return { rows: 0, w: [] };
+  const min = Math.min(3, Math.floor(cols / mods.length));
+  for (let rows = 1; ; rows++) {
+    const w = mods.map((m) => { let n = min; while (n < cols && flow(m.need, n).rows > rows) n++; return n; });
+    if (sum(w) > cols && rows < 9) continue;
+    for (let left = cols - sum(w); left > 0; left--) {
+      const hid = mods.map((m, i) => flow(m.all, w[i], rows).hidden), top = Math.max(...hid);
+      if (top <= 0) break;
+      w[hid.indexOf(top)]++;
+    }
+    return { rows, w };
+  }
+}
+const pagesOf = (slot) => { const d = dev[slot]; return d && d.open && d.mod === modOf(slot) ? d.pages : []; };
+/** The big card is the synth's, unless the selected module is too large to show whole in the rack. */
+function plan(width, height) {
+  const cols = Math.max(8, Math.floor((width - 10) / COL)), filled = SLOTS.filter(modOf);
+  const mods = filled.map((slot) => { const all = sheets(pagesOf(slot), cols, Infinity)[0] || []; return { slot, all, need: all.slice(0, 1) }; });
+  if (!mods.length) return { cols, rack: [], rows: 0, w: [] };
+  const rackFor = (big) => { const rack = mods.filter((m) => m !== big); return { big, rack, ...fitRack(rack, cols - (rack.length ? SLOTS.length - mods.length : 0)) }; };
+  const open = mods.find((m) => m.slot === S.block), usual = mods.find((m) => m.slot === 'synth') || mods.reduce((a, m) => (cellsOf(m.all) > cellsOf(a.all) ? m : a));
+  let p = rackFor(usual);
+  if (open && open !== usual) {
+    const rows = Math.max(2, p.rows);
+    open.need = open.all;
+    p = rackFor(usual);
+    if (p.rows > rows) p = rackFor(open);
+  }
+  const acts = open && open !== p.big && ownAt(open.slot) ? ACTS : 0;
+  const rackH = p.rack.length ? GAP + CARD + p.rows * ROW + acts : mods.length < SLOTS.length ? GAP + 36 : 0;
+  const free = height - rackH - CARD;
+  p.sheets = sheets(pagesOf(p.big.slot), cols, Math.max(1, Math.floor(free / ROW)));
+  p.bigRows = p.sheets.length ? flow(p.sheets[0], cols).rows : 0;
+  if (p.sheets.length > 1) {
+    p.bigRows = Math.max(2, Math.floor((free - TABS) / ROW));
+    p.sheets = sheets(pagesOf(p.big.slot), cols, p.bigRows);
+  }
+  /* Height the big card leaves over shows more of the rack, and what is left then spaces the rows. */
+  let left = free - p.bigRows * ROW - (p.sheets.length > 1 ? TABS : 0);
+  for (; left >= ROW && p.rack.some((m, i) => flow(m.all, p.w[i], p.rows).hidden); left -= ROW) p.rows++;
+  p.air = Math.max(0, Math.min(10, Math.floor(left / (p.bigRows + p.rows || 1))));
+  return { cols, ...p };
+}
 function renderEditor(reveal) {
-  const host = $('blocks'), y = host.scrollTop, x = host.querySelector('.tabs')?.scrollLeft || 0;
-  for (const s of SLOTS) { delete strips[s]; delete heads[s]; }
-  host.replaceChildren(...SLOTS.map(block));
+  const host = $('blocks'), y = host.scrollTop, p = plan(host.clientWidth - 12, host.clientHeight - 12);
+  fingers = 0;                             // the cells under them go away here
+  for (const s of SLOTS) { delete heads[s]; shows[s] = []; }
+  const rack = el('div', 'rack'), tracks = [];
+  for (const slot of SLOTS) {
+    if (slot === p.big?.slot) continue;
+    const i = p.rack.findIndex((m) => m.slot === slot);
+    rack.append(i < 0 ? addTile(slot) : rackBlock(p.rack[i], p.w[i], p.rows));
+    tracks.push(`minmax(0,${i < 0 ? 1 : p.w[i]}fr)`);
+  }
+  rack.style.gridTemplateColumns = tracks.join(' ');
+  host.style.setProperty('--air', (p.air || 0) + 'px');
+  host.replaceChildren(...(p.big ? [bigBlock(p)] : []), rack);
   host.scrollTop = y;
-  const tabs = host.querySelector('.tabs');
-  if (tabs) tabs.scrollLeft = x;
   if (reveal) host.querySelector('.open')?.scrollIntoView({ block: 'nearest' });
   drawAll();
 }
-function block(slot) {
-  const id = modOf(slot), open = slot === S.block;
-  if (!id) {
-    const b = btn('add cmd', '+ ADD ' + SLOT_NAME[slot], () => { selectBlock(slot); openBrowser(slot); });
-    if (open) b.style.borderColor = 'var(--acc)';
-    return b;
-  }
-  const box = el('div', 'blk' + (open ? ' open' : ''), null, { 'data-slot': slot }), bh = el('div', 'bh'), pick = btn('pick', null, () => selectBlock(slot), { 'aria-expanded': open });
+function addTile(slot) {
+  const b = btn('add cmd', '+ ' + SLOT_NAME[slot], () => { selectBlock(slot); openBrowser(slot); }, { 'aria-label': 'Add ' + SLOT_NAME[slot] });
+  if (slot === S.block) b.style.borderColor = 'var(--acc)';
+  return b;
+}
+/* The card and its title; `hidden` is how many knobs do not show. */
+function card(slot, inRack, hidden) {
+  const id = modOf(slot), open = slot === S.block, d = dev[slot];
+  const box = el('div', 'blk' + (open ? ' open' : ''), null, { 'data-slot': slot }), bh = el('div', 'bh'), pick = btn('pick', null, () => selectBlock(slot), { 'aria-pressed': open });
   const h = heads[slot] = { preset: el('span', 'sub cut grow', '—'), tag: el('span', 'tag', 'EDITED') };
   pick.append(el('span', 'sub mono', SLOT_NAME[slot]), el('b', 'cut', info(id).n), h.preset);
+  if (hidden > 0) pick.append(el('span', 'sub mono', '+' + hidden, { 'aria-label': hidden + ' more knobs' }));
   bh.append(pick, h.tag);
+  box.append(bh);
   if (open) {
     h.over = btn('cmd act', 'OVERWRITE', () => overwrite(slot));
     h.del = btn('cmd act', 'DELETE', () => deletePreset(slot));
     h.star = btn('act star', '★', () => star(slot));
-    bh.append(h.over, h.del, h.star);
+    if (inRack) { h.acts = el('div', 'acts'); h.acts.append(h.over, h.del); box.append(h.acts); } else bh.append(h.over, h.del);
+    bh.append(h.star);
   }
-  box.append(bh);
   updateHead(slot);
-  const d = dev[slot];
-  if (!d || d.mod !== id || !d.k || !d.open) { box.append(el('p', 'none', d && !d.k ? 'This module has no knob pages.' : 'Loading…')); return box; }
-  const pages = d.k.pages();
-  if (!pages.length) { if (open) box.append(el('p', 'none', 'This module has no knob pages.')); return box; }
-  if (!open && d.k.page() !== pages[0].at) d.k.goTo(pages[0].at);
-  if (open && pages.length > 1) {
-    const want = S.page[S.sel + slot + id], cur = pages.find((p) => p.name === want);
-    if (cur && d.k.page() !== cur.at) d.k.goTo(cur.at);
-    const tabs = el('div', 'tabs', null, { role: 'tablist' });
-    for (const p of pages) tabs.append(btn('cmd', p.name, () => { S.page[S.sel + slot + id] = p.name; d.k.goTo(p.at); d.k.tick(20); renderEditor(); }, { role: 'tab', 'aria-selected': p.at === d.k.page() }));
-    box.append(tabs);
-  }
-  box.append(strip(slot, d));
+  if (!d || d.mod !== id || (d.k && !d.open)) box.append(el('p', 'none', 'Loading…'));
+  else if (!d.k || !d.pages.length) box.append(el('p', 'none', 'This module has no knob pages.'));
   return box;
 }
+function rackBlock(m, w, rows) {
+  const f = flow(m.all, w, rows), box = card(m.slot, true, f.hidden);
+  if (f.out.length) box.append(knobGrid(m.slot, f.out, Math.min(w, cellsOf(m.all))));
+  return box;
+}
+function bigBlock(p) {
+  const slot = p.big.slot, box = card(slot, false, 0), id = S.sel + slot + modOf(slot);
+  if (!p.sheets.length) return box;
+  const at = Math.min(S.sheet[id] || 0, p.sheets.length - 1);
+  if (p.sheets.length > 1) {
+    const tabs = el('div', 'tabs', null, { role: 'tablist' });
+    p.sheets.forEach((pages, i) => {
+      const b = btn('cmd', null, () => { S.sheet[id] = i; renderEditor(); }, { role: 'tab', 'aria-selected': i === at });
+      b.append(el('span', '', [...new Set(pages.map(title))].join(' · ')));
+      tabs.append(b);
+    });
+    box.append(tabs);
+  }
+  const grid = knobGrid(slot, flow(p.sheets[at], p.cols).out, Math.min(p.cols, Math.max(8, cellsOf(p.sheets[at]))));
+  if (p.sheets.length > 1) grid.style.minHeight = p.bigRows * (ROW + p.air) + 4 + 'px';      // tabs do not move the rack
+  box.append(grid);
+  return box;
+}
+/* The name of a page sits on its knobs; one cut by the end of a row says it again. */
+function knobGrid(slot, out, cols) {
+  const grid = el('div', 'knobs'), views = new Map();
+  grid.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+  out.forEach((u, k) => {
+    const was = out[k - 1], name = title(u.page);
+    if (!was || was.row !== u.row || title(was.page) !== name) {
+      let end = u.col;
+      for (let j = k; j < out.length && out[j].row === u.row && title(out[j].page) === name; j++) end = out[j].col + out[j].n;
+      const h = el('h4', 'cut', name);
+      h.style.gridArea = `${u.row * 2 + 1} / ${u.col + 1} / auto / span ${end - u.col}`;
+      grid.append(h);
+    }
+    if (!views.has(u.page)) views.set(u.page, { v: viewOf(slot, u.page), units: [], hash: null, sig: '', until: 0 });
+    const show = views.get(u.page), box = unit(slot, show, u);
+    box.style.gridArea = `${u.row * 2 + 2} / ${u.col + 1} / auto / span ${u.n}`;
+    grid.append(box);
+  });
+  shows[slot] = [...views.values()];
+  return grid;
+}
+/** The page as the Move would have it open: a controller of its own, kept while the module stays. */
+function viewOf(slot, page) {
+  const d = dev[slot], key = page.name + '|' + page.at;
+  let v = d.views.get(key);
+  if (!v) { v = KNOBS.createDevice(slot, d.io); v.load(d.t); d.views.set(key, v); }
+  if (v.seat !== d.pages) {                // the pages were planned again since
+    v.regate(); v.tick(40);
+    const at = v.pages().find((p) => p.name === page.name && p.at === page.at) || v.pages().find((p) => p.name === page.name);
+    if (at) v.goTo(at.at);
+    v.tick(20); v.seat = d.pages;
+  }
+  return v;
+}
+/* Cells of a page that sit together, drawn by the Move's code. The fingers land on the cells laid over the picture. */
+function unit(slot, show, u) {
+  const box = el('div', 'unit'), cv = el('canvas', '', null, { 'aria-hidden': 'true' }), z = 2 * Math.max(1, Math.round(window.devicePixelRatio || 1));
+  cv.width = u.n * KNOBS.CELL_W * z; cv.height = KNOBS.CELL_H * z;
+  box.style.width = u.n * COL + 'px';
+  box.append(cv);
+  const cells = Array.from({ length: u.n }, (_, k) => { const c = el('div', 'cell'), v = el('span'); c.append(v); c.style.left = k * COL + 'px'; touchCell(slot, show, u.i + k, c); box.append(c); return { c, v, i: u.i + k, sig: '' }; });
+  show.units.push({ cv, u, cells });
+  return box;
+}
+const off = document.createElement('canvas'), offG = off.getContext('2d');
+off.width = 4 * KNOBS.CELL_W; off.height = KNOBS.CELL_H;
+const images = [0, 1, 2, 3, 4].map((n) => n && offG.createImageData(n * KNOBS.CELL_W, KNOBS.CELL_H));
+function drawShow(show) {
+  let sig = '';
+  for (const { cells } of show.units) for (const x of cells) {
+    const cell = show.v.cell(x.i), s = cell ? cell.name + '|' + cell.value : '';
+    sig += s + '\n';
+    if (s === x.sig) continue;
+    x.sig = s;
+    x.c.hidden = !cell;
+    if (!cell) continue;
+    const tap = cell.trigger || cell.flips || cell.list;
+    x.c.classList.toggle('door', !cell.turns && !tap);
+    for (const [k, v] of Object.entries({ role: tap || !cell.turns ? 'button' : 'slider', tabindex: 0, 'aria-label': cell.name, title: cell.name, 'aria-valuetext': cell.value, 'data-k': cell.key })) x.c.setAttribute(k, v);
+    x.v.textContent = cell.dial ? cell.value : '';
+  }
+  /* Painted while something moves and a moment after (the Move's cells are animated), then left alone. */
+  const now = performance.now();
+  if (sig !== show.sig) { show.sig = sig; show.until = now + 700; }
+  if (now > show.until && show.hash !== null) return;
+  const h = show.v.paint();
+  if (h === show.hash) return;
+  show.hash = h;
+  for (const { cv, u } of show.units) {
+    const g = cv.getContext('2d'), img = images[u.n];
+    show.v.copy(img.data, u.i, u.n, INK);
+    offG.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(off, 0, 0, u.n * KNOBS.CELL_W, KNOBS.CELL_H, 0, 0, cv.width, cv.height);
+  }
+}
+function drawAll() { for (const s of SLOTS) for (const show of shows[s] || []) drawShow(show); }
 function updateHead(slot) {
   const h = heads[slot];
   if (!h) return;
@@ -646,6 +847,7 @@ function updateHead(slot) {
   h.tag.hidden = !ed;
   if (!h.star) return;
   h.over.hidden = h.del.hidden = !own;
+  if (h.acts) h.acts.hidden = !own;
   h.over.disabled = !ed;
   const fav = !ed && !!item?.fav;
   h.star.classList.toggle('fav', fav);
@@ -655,97 +857,71 @@ function updateHead(slot) {
 }
 const findItem = (slot, at) => (!at ? null : at.startsWith('own|') ? mineOf(slot).find((p) => p.id === at) : presetsOf(slot).flatMap((g) => g.items).find((p) => p.id === at)) || null;
 
-/* One row of eight, drawn by the Move's code. The fingers land on eight cells laid over it. */
-const off = document.createElement('canvas');
-off.width = KNOBS.STRIP_W; off.height = KNOBS.STRIP_H;
-const offG = off.getContext('2d'), image = offG.createImageData(KNOBS.STRIP_W, KNOBS.STRIP_H);
-function strip(slot, d) {
-  const box = el('div', 'strip'), cv = el('canvas', '', null, { 'aria-hidden': 'true' }), cells = el('div', 'cells8'), dpr = window.devicePixelRatio || 1;
-  const z = Math.max(1, Math.floor(Math.min($('blocks').clientWidth - 26, 660) * dpr / KNOBS.STRIP_W));      // whole device pixels: no blur
-  cv.width = KNOBS.STRIP_W * z; cv.height = KNOBS.STRIP_H * z;
-  box.style.width = cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
-  const list = Array.from({ length: 8 }, (_, i) => { const c = el('div', 'cell'), v = el('span'); c.append(v); touchCell(slot, d, i, c); cells.append(c); return { c, v, sig: '' }; });
-  box.append(cv, cells);
-  strips[slot] = { d, cv, list, box, last: '' };
-  return box;
-}
-function drawStrip(slot) {
-  const s = strips[slot];
-  if (!s) return;
-  s.d.k.draw(image.data, INK);
-  let h = 0;
-  for (let i = 3; i < image.data.length; i += 4) h = (h * 31 + (image.data[i] & 1)) | 0;
-  if (h !== s.hash) {
-    s.hash = h;
-    offG.putImageData(image, 0, 0);
-    const g = s.cv.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.clearRect(0, 0, s.cv.width, s.cv.height);
-    g.drawImage(off, 0, 0, s.cv.width, s.cv.height);
-  }
-  let any = false;
-  s.list.forEach(({ c, v }, i) => {
-    const cell = s.d.k.cell(i), sig = cell ? cell.name + '|' + cell.value : '';
-    if (cell?.dial) any = true;
-    if (sig === s.list[i].sig) return;
-    s.list[i].sig = sig;
-    c.hidden = !cell;
-    if (!cell) return;
-    const tap = cell.trigger || cell.flips || cell.list;
-    c.classList.toggle('door', !cell.turns && !tap);
-    for (const [k, x] of Object.entries({ role: tap || !cell.turns ? 'button' : 'slider', tabindex: 0, 'aria-label': cell.name, title: cell.name, 'aria-valuetext': cell.value, 'data-k': cell.key })) c.setAttribute(k, x);
-    v.textContent = cell.dial ? cell.value : '';
-  });
-  s.box.classList.toggle('vals', any);
-}
-function drawAll() { for (const s of SLOTS) drawStrip(s); }
 const PX = 5;       // finger travel for one detent of the Move's encoder
-function act(slot, fn) { gesture = true; try { return fn(); } finally { gesture = false; drawStrip(slot); } }
-function touchCell(slot, d, i, c) {
+let fingers = 0;    // knobs held now: the editor is not laid out again under a finger
+function act(slot, show, fn) {
+  gesture = true;
+  try { return fn(); } finally {
+    gesture = false; show.until = performance.now() + 700; drawShow(show);
+    dev[slot]?.k?.regate();                    // a switch may show or hide other knobs
+    for (const v of dev[slot]?.views.values() || []) v.regate();
+  }
+}
+function touchCell(slot, show, i, c) {
   let st = null;
-  const turn = (n, fine) => act(slot, () => { for (let k = Math.abs(n); k > 0; k--) d.k.turn(i, Math.sign(n), fine); });
-  c.onpointerdown = (e) => { if (e.button) return; st = { at: e.clientX - e.clientY, x: e.clientX, y: e.clientY, moved: false }; c.setPointerCapture(e.pointerId); d.k.touch(i, true); drawStrip(slot); };
+  const k = show.v, wake = () => { show.until = performance.now() + 700; drawShow(show); };
+  const turn = (n, fine) => act(slot, show, () => { for (let q = Math.abs(n); q > 0; q--) k.turn(i, Math.sign(n), fine); });
+  c.onpointerdown = (e) => { if (e.button || st) return; st = { at: e.clientX - e.clientY, x: e.clientX, y: e.clientY, moved: false }; fingers++; c.setPointerCapture(e.pointerId); k.touch(i, true); wake(); };
   c.onpointermove = (e) => {
     if (!st) return;
     if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 5) return;
     st.moved = true;
-    const cell = d.k.cell(i), px = cell?.list || cell?.flips ? PX * 4 : PX, n = Math.trunc((e.clientX - e.clientY - st.at) / px);
+    const cell = k.cell(i), px = cell?.list || cell?.flips ? PX * 4 : PX, n = Math.trunc((e.clientX - e.clientY - st.at) / px);
     if (!n || cell?.trigger) return;                    // a button is pressed, never dragged
     st.at += n * px;
     turn(n, e.shiftKey);
   };
-  const end = (tap) => { if (!st) return; const s = st; st = null; d.k.touch(i, false); if (tap && !s.moved) press(slot, d, i); drawStrip(slot); };
+  const end = (tap) => { if (!st) return; const s = st; st = null; fingers--; k.touch(i, false); if (tap && !s.moved) press(slot, show, i); wake(); };
   c.onpointerup = () => end(true);
-  c.onpointercancel = () => end(false);
+  c.onpointercancel = c.onlostpointercapture = () => end(false);
   c.onkeydown = (e) => {
     const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
     if (step) { e.preventDefault(); turn(step, e.shiftKey); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(slot, d, i); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(slot, show, i); }
   };
 }
 /** A tap: a button fires, a switch flips, a list opens. A dial needs a drag. */
-function press(slot, d, i) {
-  const cell = d.k.cell(i);
+function press(slot, show, i) {
+  const cell = show.v.cell(i);
   if (!cell) return;
-  if (cell.trigger || cell.flips) { act(slot, () => d.k.click(i)); return; }
+  if (cell.trigger || cell.flips) { act(slot, show, () => show.v.click(i)); return; }
   if (cell.list && cell.options.length) {
     const at = cell.index, body = el('div', 'opts');
-    cell.options.forEach((o, n) => body.append(btn('', o, () => { $('dlg').close(); act(slot, () => d.k.pick(cell.key, n)); }, { 'aria-pressed': n === at })));
+    cell.options.forEach((o, n) => body.append(btn('', o, () => { $('dlg').close(); act(slot, show, () => show.v.pick(cell.key, n)); }, { 'aria-pressed': n === at })));
     ask({ title: cell.name, body, buttons: [['CLOSE']] });
     body.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
   } else if (!cell.turns) toast(cell.name + ' opens on the Move.');
 }
-/* The page code reads one key a tick; the reads are local here, so it gets many. */
+/* The Move's page code reads one key a tick; the reads are local here, so it gets many. */
 setInterval(() => {
   if (document.hidden) return;
-  for (const s of SLOTS) if (strips[s]) {
-    const d = strips[s].d, n = d.k.pages().length;
-    d.k.tick(10);
-    if (d.n !== undefined && d.n !== n) { d.n = n; renderEditor(); return; }        // a page appeared or left (visible_if)
-    d.n = n;
-    drawStrip(s);
+  let again = false;
+  for (const s of SLOTS) {
+    const d = dev[s];
+    if (!d?.open || !d.k) continue;
+    d.k.tick(4);
+    if (d.k.planned() !== d.stamp && !fingers && relayout(d)) again = true;     // a page or a knob appeared or left
+    for (const show of shows[s] || []) { show.v.tick(8); drawShow(show); }
   }
+  if (again) renderEditor();
 }, 70);
+/** Reads the pages again; false when they are the same ones. */
+function relayout(d) {
+  const pages = d.k.layout(), same = JSON.stringify(pages) === JSON.stringify(d.pages);
+  d.stamp = d.k.planned();
+  if (!same) d.pages = pages;
+  return !same;
+}
 
 function selectBlock(slot) {
   if (S.block === slot) return;
@@ -779,6 +955,7 @@ function deletePreset(slot) {
 
 /* ---- clips ---- */
 function renderClips() {
+  if (waits(renderClips)) return;
   if (!D) return;
   const i = S.sel, [exist, playing, queued] = D.clips[i], host = $('clips'), head = el('div', 'ch');
   const had = host.contains(document.activeElement) ? document.activeElement.dataset.f : null;

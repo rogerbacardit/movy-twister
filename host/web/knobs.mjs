@@ -6,8 +6,9 @@
  * exactly as on the Move, and a new kind of cell arrives with a pin bump.
  * Bundled by scripts/gen-web-js.mjs into WEB_KNOBS_JS.
  *
- * The Move lays a page out as two rows of four 32 px cells. The web shows one row of
- * eight: both rows are drawn on one 128x64 buffer and then put side by side. */
+ * The Move lays a page out as two rows of four 32 px cells. The web shows many pages at
+ * once and puts their cells where they fit: a page is drawn whole on one 128x64 buffer,
+ * and its cells are copied from there. */
 import { createController, LAYOUT_MOVY } from '/data/UserData/schwung/shared/param_pages/page_controller.mjs';
 import { displayValue, movyBandLayout, widgetKindFor } from '/data/UserData/schwung/shared/param_pages/render_page_movy.mjs';
 import { enumIndexOf, flipsOnClick, isTrigger, isTurnable, KIND_ENUM, KIND_NUMBER } from '/data/UserData/schwung/shared/param_pages/param_meta.mjs';
@@ -23,8 +24,8 @@ const W = 128, H = 64;
 const RECT = { x: 0, y: 10, w: W, h: 47 };                    // src/renderer/layout.ts GRID_BODY_RECT
 const BANDS = { header: false, bank: false, footer: false };  // movy draws its own chrome
 const ROWS = movyBandLayout({ rect: RECT, bands: BANDS }).rows;
-/** Size of the strip `draw` fills: eight cells wide, one knob row high. */
-export const STRIP_W = 256, STRIP_H = ROWS[1].rowY - ROWS[0].rowY;
+/** A cell as the Move draws it: a knob with its label. */
+export const CELL_W = W / 4, CELL_H = ROWS[1].rowY - ROWS[0].rowY, ROW_Y = ROWS.map((r) => r.rowY);
 
 const fb = new Uint8Array(W * H);
 function fill(x, y, w, h, c) {
@@ -77,13 +78,39 @@ export function createDevice(slot, io) {
         },
         /** Choose option `n` of a list. */
         pick: (key, n) => ctl.commitEnum(key, n),
-        /** Draws the page into an RGBA array of STRIP_W x STRIP_H, `ink` = [r, g, b]. */
-        draw(rgba, ink) {
+        /** Every page as units: a cell, or the cells one picture spans (an envelope, a filter
+         *  curve), which must stay side by side. `keys` tells what a unit shows. */
+        layout() {
+            const was = ctl.pageIndex, out = shown().map(({ name, at, p }) => {
+                ctl.goToPage(at, { remember: false });
+                const groups = ctl.vizGroups(), units = [];
+                for (let i = 0; i < 8;) {
+                    const g = groups.find((x) => x.slotStart === i && x.slotSpan > 1), n = g ? Math.min(g.slotSpan, 4 - (i & 3)) : 1;
+                    const keys = p.keys.slice(i, i + n).filter(Boolean);
+                    if (keys.length) units.push({ i, n, keys });
+                    i += n;
+                }
+                return { name, at, units };
+            });
+            ctl.goToPage(was, { remember: false });
+            return out;
+        },
+        /** Changes when the pages were planned again (a gate opened or closed one). */
+        planned: () => ctl.pages,
+        /** Draws the page and returns a number that is the same while the picture is. */
+        paint() {
             fb.fill(0);
             ctl.render(CTX, { title: '', bands: BANDS, rect: RECT });
-            for (let half = 0; half < 2; half++) for (let y = 0; y < STRIP_H; y++) for (let x = 0; x < W; x++) {
-                const sy = ROWS[half].rowY + y, o = (y * STRIP_W + half * W + x) * 4, on = sy < RECT.y + RECT.h && fb[sy * W + x];
-                rgba[o] = ink[0]; rgba[o + 1] = ink[1]; rgba[o + 2] = ink[2]; rgba[o + 3] = on ? 255 : 0;
+            let h = 0;
+            for (let i = RECT.y * W; i < (RECT.y + RECT.h) * W; i++) h = (h * 31 + fb[i]) | 0;
+            return h;
+        },
+        /** Copies `n` cells of the page just painted, from cell `at`, into an RGBA array n*CELL_W wide. */
+        copy(rgba, at, n, ink) {
+            const x0 = (at & 3) * CELL_W, y0 = ROWS[at >> 2].rowY, w = n * CELL_W;
+            for (let y = 0; y < CELL_H; y++) for (let x = 0; x < w; x++) {
+                const o = (y * w + x) * 4;
+                rgba[o] = ink[0]; rgba[o + 1] = ink[1]; rgba[o + 2] = ink[2]; rgba[o + 3] = y0 + y < RECT.y + RECT.h && fb[(y0 + y) * W + x0 + x] ? 255 : 0;
             }
         },
         frame: () => fb,

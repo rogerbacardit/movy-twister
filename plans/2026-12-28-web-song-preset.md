@@ -52,7 +52,8 @@ LFO, sends, master FX, note editing, own presets in the Move's favourites page (
 5. Opening Sets from the web.
 
 ## Status
-2026-12-28: steps 1 to 5 built, tested against a stand-in Move (`host/dev/web-dev.sh --demo`). Still to do: a check of every
+2026-12-28: steps 1 to 5 built, tested against a stand-in Move (`host/dev/web-dev.sh --demo`). The dense editor is in the
+real page too: 100 modules laid out at three iPad sizes, nothing lost or overlapping. Still to do: a check of every
 control on the real Move, and the fourth column the user has in mind (about 200 px are free on an iPad).
 
 How the knobs are the Move's: the page runs Schwung's pinned planner and drawing (`host/web/knobs.mjs`) over the contract

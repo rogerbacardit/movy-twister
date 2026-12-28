@@ -108,7 +108,9 @@ What is too large or changes too often for the snapshot is a DOCUMENT, `GET /api
 - 4: the watched values, `{t,v:{"synth:cutoff":"0.5"}}`; a change sends the SSE `event: live`
 - 5: the installed modules, `{synth:[ids],fx:[ids],midi:[ids]}`
 
-- `devWatch {track,keys:[<=80 "slot:param"]}`: what to read. Say it again within 3 minutes or the Move stops reading.
+- `devWatch {track,keys:["slot:param"],add?}`: what to read, 192 keys at most. A list over an op's 4 KB goes in several, the
+  later ones with `add:true`. Say it again within 3 minutes or the Move stops reading. New keys are read at once; after that
+  32 a look, in turns, those that move in every look.
 - `devSet {set,track,key,v}` (a knob turn: one gesture, one undo), `devClear {set,track,slot}`
 - `trackSelect {set,track}`, `trackVol {set,track,v:0-1}` (fader travel), `trackStop {set,track}`, `transportPlay {set}`
 - `favSet {module,key:"bank|index|name",on}`: the Move's own favourites

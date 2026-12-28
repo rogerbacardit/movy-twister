@@ -69,7 +69,7 @@ export function fakeMove({ docs, sets, kits }) {
             muted: (t) => mute.has(t), soloed: (t) => solo === t, toggleMute: (t) => { mute.has(t) ? mute.delete(t) : mute.add(t); }, toggleSolo: (t) => { solo = solo === t ? -1 : t; },
         },
         dev: {
-            openId, seq, doc: docs, getMany: (t, ks) => ks.map((k) => get(t, k)),
+            openId, seq, doc: docs, getMany: (t, ks) => ks.map((k) => (ks.length > 64 ? null : get(t, k))),      // host/param_bulk.c refuses more
             contract: (t, slot, mod) => ({ hier: fleet[mod]?.ui_hierarchy ? JSON.stringify(fleet[mod].ui_hierarchy) : '', params: JSON.stringify(fleet[mod]?.chain_params || []), canvas: '' }),
             write: set, clear: (t, slot) => swap(t, slot, ''), selected: () => sel, select: (t) => { sel = t; },
             level: (mix) => [Math.round(+mix * 1000) / 1000, dbFrac(+mix)], setLevel: (t, f) => { level[t] = f; return String(f); },
