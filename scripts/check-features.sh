@@ -26,6 +26,7 @@ FEATURES=(
   "USB AUDIO: main out to a computer (Settings)|usbAudio"
   "Loop+step = loop length|loopLengthStep"
   "Loop+arrows = move the loop|loopCanMove"
+  "Held pads told to modules (RithmGen Beat Repeat)|held_pads_param"
   "KO FX from the Maschine buttons (ch 16 CC 102+)|KO FX LOADING"
   "Track 1 pad colours to the Maschine|extPadsTick"
   "Touch strip bends the held KO FX|kofxBend"

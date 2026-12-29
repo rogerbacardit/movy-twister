@@ -7,7 +7,7 @@ export async function run() {
     _log('\nweb-gen (RithmGen panel):');
     const G = await import('../../dist/esm/brain/web-gen.js');
     const f = { at: '0midi_fx1', reads: [], edits: [], leds: '7F777773' + '78'.repeat(12),
-        v: { style: 1, density: 50, variation: 30, triplet: 0, layers: 16, swap: 0, repeat: 0, rate: 1, gate: 1, pos: 2, decay: 20, play: 1, follow: 0, seed: 4 } };
+        v: { style: 1, density: 50, variation: 30, triplet: 0, layers: 16, swap: 0, interval: 0, offset: 3, grid: 2, grid_var: 0, play: 1, follow: 0, seed: 4 } };
     const get = (t, k) => {
         const ck = k.slice(0, 8), rest = k.slice(8);
         if (t + ck !== f.at) return rest === '_module' ? 'other' : null;
@@ -37,8 +37,8 @@ export async function run() {
     eq('an edit', set('density', 61.4), null);
     eq('is whole, with the old value for undo', f.edits.at(-1), '0,midi_fx1:density,61,50');
     eq('and shows before the next look', G.genSnap().v.density, 61);
-    set('layers', 0); set('rate', 99);
-    eq('clamped', [f.v.layers, f.v.rate].join(), '1,4');
+    set('layers', 0); set('interval', 99);
+    eq('clamped', [f.v.layers, f.v.interval].join(), '1,4');
     const before = JSON.stringify(f.v);
     set('style', 2);
     eq('a style: undo restores the whole state, earlier edits included', [f.edits.at(-1)[4] === before, f.edits.at(-1)[5]].join(), 'true,{"style":2}');

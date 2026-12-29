@@ -3996,6 +3996,25 @@ _log('\napp-loop: module knob capture + undo_param');
     eq('host sync: without the keys no mute is written', env.params['synth:track_mute'], undefined);
     eq('host sync: without the keys no transport is written', env.params['synth:transport'], undefined);
     toggleMute(0); engine.status.play = 0; resetTrackMutes(); seqState.muted.fill(false); advance(2);
+
+    /* held_pads_param: the notes of the pads that are down, written on change only */
+    const { soundingPitch } = await import('../dist/esm/keyboard/held-notes.js');
+    declareCap({ held_pads_param: 'held_pads' }); advance(4);
+    eq('held pads: nothing is written while none is down', env.params['synth:held_pads'], undefined);
+    sendMidi([0x90, 68, 100]); advance(2);
+    const p1 = soundingPitch(68);
+    eq('held pads: a press writes its note', [p1 >= 0, env.params['synth:held_pads']].join(), 'true,' + p1);
+    delete env.params['synth:held_pads']; advance(4);
+    eq('held pads: holding on is not rewritten', env.params['synth:held_pads'], undefined);
+    sendMidi([0x90, 70, 100]); advance(2);
+    eq('held pads: a second one joins it, lowest first', env.params['synth:held_pads'], [p1, soundingPitch(70)].sort((a, b) => a - b).join());
+    sendMidi([0x80, 68, 0]); advance(2);
+    eq('held pads: letting go takes it out', env.params['synth:held_pads'], String(soundingPitch(70)));
+    sendMidi([0x80, 70, 0]); advance(2);
+    eq('held pads: and "-" is none', env.params['synth:held_pads'], '-');
+    declareCap({ pad_leds_param: 'pad_leds' }); delete env.params['synth:held_pads'];
+    sendMidi([0x90, 68, 100]); advance(2); sendMidi([0x80, 68, 0]); advance(2);
+    eq('held pads: without the key nothing is written', env.params['synth:held_pads'], undefined);
 }
 
 if (failures === 0) _log('\n\x1b[32m\x1b[1mALL APP-LOOP CHECKS PASSED\x1b[0m');

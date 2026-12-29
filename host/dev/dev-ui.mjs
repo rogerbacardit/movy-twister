@@ -55,7 +55,7 @@ const padCtx = {
 /* RithmGen on T1's MIDI FX, answering as its C code does (env WEB_DEV_GEN=none: no track has it). */
 const STYLES = 'french_touch industrial pop_rock_alt minimal full_bigbeat jazz_fusion bossa_nova experimental reggaeton dembow dancehall one_drop dub_steppers nyabinghi cumbia son_clave bachata afrobeats amapiano organic_house lofi trip_hop downtempo ambient_pulse ambient_drift ambient_tribal phasing dub_techno microhouse uk_garage half_time motorik'.split(' ');
 const SHORT = STYLES.map((s) => ({ reggaeton: 'RGTN', french_touch: 'FRNC' }[s] ?? s.replace(/_/g, '').slice(0, 4).toUpperCase()));
-const rg = { style: 8, density: 62, variation: 30, triplet: 0, layers: 9, swap: 0, repeat: 1, rate: 1, gate: 1, pos: 2, decay: 20, play: 1, follow: 0, seed: 7 };
+const rg = { style: 8, density: 62, variation: 30, triplet: 0, layers: 9, swap: 0, interval: 2, offset: 3, grid: 2, grid_var: 0, play: 1, follow: 0, seed: 7 };
 const rgSet = (k, v) => { if (k === 'regen') rg.seed++; else rg[k] = +v; if (k === 'style') Object.assign(rg, { density: 40 + v % 5 * 8, variation: 25, triplet: 0, layers: 6 + v % 8 }); };
 const INKS = ['7F', '7D', '2E', '07', '26', '09', '10'];
 const rgGet = (t, k) => {

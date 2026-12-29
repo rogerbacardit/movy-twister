@@ -1,15 +1,17 @@
 /* Host state a module can opt in to hearing (keyboard/module-feedback.ts
  * documents the keys): `track_mute_param` follows the track's mute (solo
- * included) and `transport_param` follows Move's transport. One cheap pass per
- * UI tick; a module that declares neither is never touched. */
+ * included), `transport_param` follows Move's transport and `held_pads_param` the
+ * pads held on the track. One cheap pass per UI tick; a module that declares none
+ * is never touched. */
 
 import { appState, padOwnerModel } from '../app/state.js';
 import { portFor } from '../track/registry.js';
 import { TRACK_COUNT } from '../track/ref.js';
 import { seqState } from '../seq/state.js';
+import { heldPitches } from './held-notes.js';
 import type { FeedbackKeys } from './module-feedback.js';
 
-interface Sent { keys: FeedbackKeys; mute: boolean }
+interface Sent { keys: FeedbackKeys; mute: boolean; held: string }
 const sent: (Sent | null)[] = new Array(TRACK_COUNT).fill(null) as (Sent | null)[];
 let lastPlaying: boolean | null = null;
 
@@ -24,13 +26,17 @@ export function hostSyncTick(): void {
     for (let t = 0; t < TRACK_COUNT; t++) {
         const model = padOwnerModel(t);
         const keys = model?.getFeedbackKeys() ?? null;
-        if (!model || !keys || (!keys.muteKey && !keys.transportKey)) { sent[t] = null; continue; }
+        if (!model || !keys || (!keys.muteKey && !keys.transportKey && !keys.heldKey)) { sent[t] = null; continue; }
         const mute = seqState.muted[t] === true;
         const prev = sent[t];
         if (keys.muteKey && (!prev || prev.keys !== keys || prev.mute !== mute)) {
             portFor(t).setParam(model.getComponentKey() + ':' + keys.muteKey, mute ? '1' : '0');
         }
-        sent[t] = { keys, mute };
+        const held = keys.heldKey ? heldPitches(t) : '-';
+        if (keys.heldKey && held !== (prev && prev.keys === keys ? prev.held : '-')) {
+            portFor(t).setParam(model.getComponentKey() + ':' + keys.heldKey, held);
+        }
+        sent[t] = { keys, mute, held };
         if (edge && keys.transportKey) {
             portFor(t).setParam(model.getComponentKey() + ':' + keys.transportKey, playing ? 'play' : 'stop');
         }

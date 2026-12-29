@@ -22,6 +22,7 @@
  *   "pedal_param":        "pedal"        write-only: Blackstar Live Logic switch -> "<1..6>:d|u"
  *   "track_mute_param":    "track_mute"    write-only: the track's mute (solo included) -> "1"/"0"
  *   "transport_param":    "transport"    write-only: Move's transport -> "play"/"stop"
+ *   "held_pads_param":    "held_pads"    write-only: the notes of the pads held down -> "36,42", "-" = none
  *
  * pad_leds: one byte (two hex digits) per RACK pad, pad 1 first — the same
  * numbering as the module's declared voices, so the module never needs to know
@@ -106,6 +107,11 @@
  * start/stop of Move's transport (not at boot), for modules whose own state
  * should follow it.
  *
+ * held_pads_param: a pad's note and the clip's reach a MIDI FX as the same three bytes,
+ * so a module cannot tell which pads are down. One that declares this key is written the
+ * notes of the pads held on its track, lowest first, each time they change (RithmGen's
+ * Beat Repeat loops only those). Notes from a USB keyboard are not in it.
+ *
  * display pos field: "<pos>", "<pos>,<mark>" or "<pos>,<mark>,<end>"; mark and end
  * 0..127 are a start / end marker column, absent (or negative) for none. An older
  * movy reads only the pos.
@@ -146,6 +152,7 @@ export interface FeedbackKeys {
     pedalKey: string | null;
     muteKey: string | null;
     transportKey: string | null;
+    heldKey: string | null;        // held_pads_param: which pads are down
     pageKey: string | null;
 }
 
@@ -190,12 +197,13 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         pedalKey: keyOf(hierarchy.pedal_param),
         muteKey: keyOf(hierarchy.track_mute_param),
         transportKey: keyOf(hierarchy.transport_param),
+        heldKey: keyOf(hierarchy.held_pads_param),
         pageKey: keyOf(hierarchy.knob_page_param),
     };
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.plusMinusKey || k.footerKey || k.headerKey || k.shiftPadKey || k.screenKey ? k : null;
+        || k.muteKey || k.transportKey || k.heldKey || k.stepUpKey || k.bankKey || k.plusMinusKey || k.footerKey || k.headerKey || k.shiftPadKey || k.screenKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep

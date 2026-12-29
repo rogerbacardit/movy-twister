@@ -38,6 +38,14 @@ export function soundingPitch(padNote: number): number | undefined {
     return live.get(padNote)?.pitch;
 }
 
+/* The pitches held on one track, lowest first: "36,42", or "-" for none. */
+export function heldPitches(track: number): string {
+    if (live.size === 0) return '-';
+    const out: number[] = [];
+    for (const n of live.values()) if (n.track === track && !out.includes(n.pitch)) out.push(n.pitch);
+    return out.sort((a, b) => a - b).join() || '-';
+}
+
 export function isSounding(padNote: number): boolean { return live.has(padNote); }
 
 /* Remove and return every entry. Callers emit the note-offs; keeping this

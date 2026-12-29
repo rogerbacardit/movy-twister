@@ -1,4 +1,4 @@
-/* The RithmGen panel of the /kits page: the 14 controls of the MIDI FX, wherever it is
+/* The RithmGen panel of the /kits page: the 13 controls of the MIDI FX, wherever it is
  * loaded (track 1 is looked at first). Runs on the UI's web tick, like web-pad.ts. Pure:
  * the tracks' params are a ctx (web-bind.ts builds the real one).
  *
@@ -19,8 +19,8 @@ export interface GenCtx {
 }
 
 const RANGE: { [k: string]: [number, number] } = {
-    density: [0, 100], variation: [0, 100], triplet: [0, 100], style: [0, 0], layers: [1, 16], swap: [0, 1], repeat: [0, 2],
-    rate: [0, 4], gate: [0, 3], pos: [0, 4], decay: [0, 100], play: [0, 1], follow: [0, 1], regen: [1, 1],
+    density: [0, 100], variation: [0, 100], triplet: [0, 100], style: [0, 0], layers: [1, 16], swap: [0, 1],
+    interval: [0, 4], offset: [0, 3], grid: [0, 4], grid_var: [0, 10], play: [0, 1], follow: [0, 1], regen: [1, 1],
 };
 interface Data { t: number; ck: string; v: { [k: string]: number }; text: string; steps: string; styles: string[]; short: string[] }
 

@@ -1939,11 +1939,11 @@ to change favourites, tap **☆ Marcar**, tap the kits, then **★ Listo**.
 Above the kits, on an iPad or a computer, is a panel drawn as on the Move. Two
 buttons choose what it controls: **RithmGen** or **Pads DR32**.
 
-**RithmGen** shows the 14 controls of the MIDI FX and the pattern of the bar on 16
+**RithmGen** shows the 13 controls of the MIDI FX and the pattern of the bar on 16
 steps, one colour per sound. It looks for RithmGen on track 1 first, then on the others.
 
 - Drag a knob or **LAYR** right or up for more, left or down for less. Double tap returns it to its default.
-- Tap **REP**, **RATE**, **GATE**, **POS**, **SWAP**, **PLAY** or **FLLW** to step through its options.
+- Tap **INTV**, **OFFS**, **GRID**, **SWAP**, **PLAY** or **FLLW** to step through its options.
 - Tap **STYL** to see every style as a large button. Each tap changes the style at once, so you can try several; **Listo** goes back to the kits. A style brings its own density, variation, triplet mix and layers.
 - Tap **NEW** for another variation of the same style.
 - **Undo** takes back each change. After a style or **NEW** it restores all of RithmGen's values.

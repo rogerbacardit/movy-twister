@@ -23,6 +23,9 @@ far. Earlier work is summarised in the timeline below for context.
 
 ### Added
 
+- **Modules can know which pads are held** (`held_pads_param`, `keyboard/module-feedback.ts`).
+  RithmGen 0.13 uses it: its Beat Repeat loops only the pads you hold. The RithmGen panel of
+  the kits page has the new Beat Repeat controls: Interval, Offset, Grid and Grid variation.
 - **Hold Loop + a step to set the loop length.** Step 4 makes the loop 4 bars, step 16
   makes it 16, from where it already starts. Track view, ChordGen's tracks included.
   Selecting a bar, a range and the double-tap are now in the latched view (tap Loop).
