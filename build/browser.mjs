@@ -166,6 +166,8 @@ await esbuild.build({
         resolve(root, 'src/mixer/master-volume.ts'),
         resolve(root, 'src/app/night.ts'),
         resolve(root, 'src/midi/favs-page.ts'),
+        resolve(root, 'src/midi/ext-fx.ts'),
+        resolve(root, 'src/midi/ext-pads.ts'),
         resolve(root, 'src/midi/mute-fav.ts'),
         resolve(root, 'src/renderer/favs-view.ts'),
         resolve(root, 'src/mixer/track-mutes.ts'),

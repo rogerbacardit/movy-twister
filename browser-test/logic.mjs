@@ -70,6 +70,7 @@ import { run as run_web_own } from './logic/web-own.mjs';
 import { run as run_web_knobs } from './logic/web-knobs.mjs';
 import { run as run_web_api_v2 } from './logic/web-api-v2.mjs';
 import { run as run_kofx } from './logic/kofx.mjs';
+import { run as run_ext_fx } from './logic/ext-fx.mjs';
 import { run as run_defaults_colors } from './logic/defaults-colors.mjs';
 import { run as run_setlists } from './logic/setlists.mjs';
 import { run as run_midi_in } from './logic/midi-in.mjs';
@@ -181,6 +182,7 @@ const SUITES = [
     run_web_make, run_web_pad, run_web_gen, run_web_dev, run_web_own, run_web_knobs,
     run_web_api_v2,
     run_kofx,
+    run_ext_fx,
     run_defaults_colors,
     run_setlists,
     run_midi_in,

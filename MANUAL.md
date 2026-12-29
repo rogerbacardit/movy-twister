@@ -37,6 +37,7 @@ official docs first:
 4. [Keyboard & drums](#4-keyboard--drums)
    - [Muting one voice](#muting-one-voice)
    - [External MIDI keyboard](#external-midi-keyboard)
+   - [KO FX from an external controller](#ko-fx-from-an-external-controller)
    - [External knob controller (Midi Fighter Twister)](#external-knob-controller-midi-fighter-twister)
 5. [The sequencer (aligned with Move)](#5-the-sequencer-aligned-with-move)
 6. [Beyond Move: Step, Clip & Set parameters](#6-beyond-move-step-clip--set-parameters)
@@ -897,6 +898,23 @@ Live they arrive on **Ableton Move (Standalone Port)**.
   that is on, or every note would arrive twice. Turn USB OUT off to use theirs.
 - **USB-A gets the same notes.** Move has one external MIDI output for both ports.
 - Notes only: no knob moves, mod wheel or pitch bend.
+
+### KO FX from an external controller
+
+Channel **16**, **CC 102-115** plays Movy's 14 KO FX over the whole mix, on any screen:
+a value above 0 holds the effect, 0 releases it. In order: Loop, Stutter, Scratch,
+Unison, Pitch, Reverse, Retrig, Quant, Tape Stop, Filter Sweep, Delay, Reverb, Crush,
+Gate. The first press in a Set loads the effect into the last free master FX slot; if
+all four are taken, nothing plays and Movy says so.
+
+From here a few start from their own setting, whatever the Brain's pads have: Loop from
+an 1/8, Pitch with no dry sound, Quant in 6/8 and Gate as a steady 1/8.
+
+**CC 117** is a touch strip: while an effect is held, 0-127 is how far it is pushed,
+from left to right. Loop goes through 1/2, 1/4, 1/8, 1/12, 1/16, 1/24, 1/32, 1/48,
+1/64 and 1/128; Pitch from two octaves down to two up in semitones, clean in the middle.
+Reverse gets shorter, Stutter, Scratch, Retrig and Gate faster, Unison wider and Quant
+choppier. The effect stays where the strip left it until it is released.
 
 ### External knob controller (Midi Fighter Twister)
 
@@ -2145,6 +2163,7 @@ behaviour you'd like — or, better, a PR.
 | **Jog to the master chain's first three slots** | The three **send FX**. Load one like any module; feed it with SEND1 / SEND2 / SEND3 on each track's MIX page (see [Send FX](#send-fx)). |
 | **USB-A keyboard — keys** | Play the **selected track** on any channel, recorded like pads. On a drum track, C1 (36) upward is one key per pad (see [External MIDI keyboard](#external-midi-keyboard)). |
 | **USB-A keyboard — mod wheel / pitch bend** | Played live on the selected track, never recorded. |
+| **Channel 16, CC 102-115** | Hold one of the 14 KO FX over the whole mix; value 0 releases (see [KO FX from an external controller](#ko-fx-from-an-external-controller)). |
 | **+ / −** (Up/Down) | Shift the **active track's** octave (melodic tracks only). Each track remembers its own, saved with the set. In **Session** view they step the focused **track group** instead (**+** towards tracks 1-4, **−** towards 13-16). |
 
 ### Sequencer

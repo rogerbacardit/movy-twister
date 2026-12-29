@@ -119,6 +119,7 @@ let kfQuiet = 0;
 let kfPolls = 0;
 let kfTick = 0;
 const kfHeld: number[] = [];          // modes kfHeld, in press order (last wins)
+const kfBorrowed = new Set<number>(); // mode * 8 + knob: the module's value is not the Set's (kfBorrow)
 let kfNames: (string[] | null)[] = new Array(KOFX_MODES).fill(null);
 let kfDirty: (() => void) | null = null;
 
@@ -153,13 +154,41 @@ const kfF3 = (x: number): string => (Math.round(x * 1000) / 1000).toString();
 
 /* ---- the pad path: sets only, nothing else ---------------------------------- */
 
-/** Mode `i` (0-13) pressed. True when it was sent. */
-export function kofxPadDown(i: number): boolean {
+/* A knob value for this press only: the module gets it, the Set does not. The next
+ * press of that mode puts the Set's own back. */
+function kfBorrow(mode: number, knob: number, v: number): void {
+    paramSet(kfKey('k' + (knob + 1)), kfF3(v));
+    kfBorrowed.add(mode * KOFX_KNOBS + knob);
+}
+
+/** Knob `k` (0-7) of the effect sounding now, moved by something that is not one of
+ *  Live's knobs (a touch strip). Lasts until the next press. False = nothing sounds. */
+export function kofxBend(k: number, v: number): boolean {
+    if (!kofxActive()) return false;
+    kfBorrow(kfHeld[kfHeld.length - 1], k, kfClamp01(v, 0));
+    return true;
+}
+
+/** As kofxBend, for a module key that is not a knob (`div`, `semi`): the module
+ *  itself forgets it at the next press. */
+export function kofxHeldSet(key: string, v: number): boolean {
+    if (!kofxActive()) return false;
+    paramSet(kfKey(key), String(v));
+    return true;
+}
+
+/** Mode `i` (0-13) pressed. True when it was sent. `own` = knob values (index: value)
+ *  for this press only (kfBorrow). */
+export function kofxPadDown(i: number, own: Record<number, number> = {}): boolean {
     if (kfState !== 'ready' || i < 0 || i >= KOFX_MODES) return false;
     const at = kfHeld.indexOf(i);
     if (at >= 0) kfHeld.splice(at, 1);
     kfHeld.push(i);
     paramSet(kfKey('fx'), String(i));       // fx BEFORE anything that follows
+    for (let j = 0; j < KOFX_KNOBS; j++) {
+        if (kfBorrowed.delete(i * KOFX_KNOBS + j) && !(j in own)) paramSet(kfKey('k' + (j + 1)), kfF3(kfData.k[i][j]));
+    }
+    for (const j in own) kfBorrow(i, +j, own[j]);
     paramSet(kfKey('active'), '1');
     return true;
 }
@@ -210,6 +239,7 @@ export function kofxKnob(k: number, delta: number): boolean {
     const v = kfClamp01(kfData.k[m][k] + delta * KF_KNOB_STEP, 0);
     if (v === kfData.k[m][k]) return true;
     kfData.k[m][k] = v;
+    kfBorrowed.delete(m * KOFX_KNOBS + k);
     paramSet(kfKey('k' + (k + 1)), kfF3(v));
     if (kfDirty) kfDirty();
     return true;
@@ -256,6 +286,7 @@ function kfResolve(): string {
 
 /** Write the Set's 14x8 values (each mode: `fx` first, then its knobs), read the labels, leave it transparent. */
 function kfReplay(): void {
+    kfBorrowed.clear();
     for (let m = 0; m < KOFX_MODES; m++) {
         paramSet(kfKey('fx'), String(m));
         for (let j = 0; j < KOFX_KNOBS; j++) paramSet(kfKey('k' + (j + 1)), kfF3(kfData.k[m][j]));

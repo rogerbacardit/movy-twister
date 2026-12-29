@@ -60,6 +60,8 @@ import type { PageChrome } from '../renderer/schwung-page-chrome.js';
 import { renderFileBrowseView } from '../renderer/file-browse-view.js';
 import { updateKnobLEDsFrom, updateSingleKnobLED } from '../renderer/knob-leds.js';
 import { twisterOutFlush } from '../midi/ext-out.js';
+import { extFxTick } from '../midi/ext-fx.js';
+import { extPadsTick } from '../midi/ext-pads.js';
 import { twisterFollowRest } from '../midi/ext-follow.js';
 import { favsLoadTick } from '../midi/favs-load.js';
 import { kitToastTick, kitHeaderLabel } from '../midi/ext-kits.js';
@@ -527,6 +529,8 @@ function tickBody(): void {
     }
     sessionTick();
     brainTick();
+    extFxTick();
+    extPadsTick();
     chainsBaseTick();
     /* A phase change is a view change, and the render below is gated on
      * something being dirty — neither entering the splash nor leaving it makes

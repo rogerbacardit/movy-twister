@@ -26,6 +26,9 @@ FEATURES=(
   "USB AUDIO: main out to a computer (Settings)|usbAudio"
   "Loop+step = loop length|loopLengthStep"
   "Loop+arrows = move the loop|loopCanMove"
+  "KO FX from the Maschine buttons (ch 16 CC 102+)|KO FX LOADING"
+  "Track 1 pad colours to the Maschine|extPadsTick"
+  "Touch strip bends the held KO FX|kofxBend"
 )
 bad=0
 for f in "${FEATURES[@]}"; do

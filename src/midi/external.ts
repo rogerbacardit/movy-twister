@@ -10,6 +10,8 @@ import { extDrumPitch } from '../track/ext-route.js';
 import { seqNotePadPlayed, seqNotePadReleased } from '../seq/router-pads.js';
 import { EXT_KEY_BASE, extHold, extRelease } from './external-ledger.js';
 import { onExternalControlChange } from './ext-knobs.js';
+import { extFxEvent } from './ext-fx.js';
+import { extPadsEvent } from './ext-pads.js';
 import { trackForChannel } from '../track/midi-in.js';
 import { liveLogicEvent } from './live-logic.js';
 import { modulePedal } from '../keyboard/module-input.js';
@@ -23,7 +25,7 @@ export function onMidiMessageExternal(data: number[]): void {
     if (pedal && modulePedal(pedal)) return;
     if (data.length < 3) return;
     const type = data[0] & 0xF0, note = data[1] & 0x7F, vel = data[2];
-    if (type === 0xB0) { onExternalControlChange(data); return; }
+    if (type === 0xB0) { if (!extFxEvent(data) && !extPadsEvent(data)) onExternalControlChange(data); return; }
     /* Keyed by channel too: the same key on two channels is two notes, on
      * two tracks once channels are claimed (track/midi-in.ts). */
     const ch = (data[0] & 0x0F) + 1;

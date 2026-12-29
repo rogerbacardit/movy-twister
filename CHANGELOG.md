@@ -13,6 +13,14 @@ far. Earlier work is summarised in the timeline below for context.
 
 ## [Unreleased]
 
+- **KO FX from an external controller**: channel 16, CC 102 + mode (0-13), value above
+  0 = held, 0 = released, on any screen. The module loads into the last free master FX
+  slot on the first press in a Set. Used by the Maschine Mikro bridge (`movy-maschine`).
+  CC 117 is a touch strip that pushes the held effect further.
+- **Drum pad colours for an external controller**: a controller that sends channel 16,
+  CC 116 every few seconds is sent the pad colours of the track on MIDI IN channel 1
+  (SysEx `F0 7D 4D 50`), whatever track the Move is showing.
+
 ### Added
 
 - **Hold Loop + a step to set the loop length.** Step 4 makes the loop 4 bars, step 16
