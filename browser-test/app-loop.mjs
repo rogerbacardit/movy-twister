@@ -3747,9 +3747,16 @@ _log('\napp-loop: module step buttons + Loop knob');
     sendMidi([0xB0, CC_LOOP, 0]); advance(8);
     eq('releasing Loop gives the row back', seqState.loopMode, false);
     sendMidi([0xB0, CC_LOOP, 127]); sendMidi([0xB0, CC_LOOP, 0]); advance(8);
-    eq('a tap does not latch over the module\'s row', seqState.loopMode, false);
+    eq('a tap latches the bars over the module\'s row', seqState.loopMode, true);
+    seqState.lenSteps = 64; seqState.barOffset = 0;
+    stepTap(2);
+    eq('latched: a step is not the module\'s', env.params['synth:step'], undefined);
+    eq('latched: a step views that bar', seqState.barOffset, 2);
+    sendMidi([0xB0, CC_LOOP, 127]); sendMidi([0xB0, CC_LOOP, 0]); advance(8);
+    eq('the next tap gives the row back', seqState.loopMode, false);
     stepTap(6);
     eq('and the steps are the module\'s again', env.params['synth:step'], '6');
+    seqState.barOffset = 0;
 
     /* Loop + < / > outranks a module's own page arrows (ChordGen PERFORM). */
     declareSteps({ step_buttons_param: 'step', step_bank_param: 'bank' });
@@ -3760,7 +3767,56 @@ _log('\napp-loop: module step buttons + Loop knob');
     eq('Loop + Right slides the loop to bar 2', engine.ops.some((o) => /^loop \d+ 16 16$/.test(o)), true);
     eq('and the module\'s page stays', env.params['synth:bank'], '0');
     sendMidi([0xB0, CC_LOOP, 0]); advance(2);
+    sendMidi([0xB0, CC_LOOP, 127]); sendMidi([0xB0, CC_LOOP, 0]); advance(2);
+    seqState.lenSteps = 64; seqState.loopStart = 0; seqState.barOffset = 0;
+    sendMidi([0xB0, 63, 127]); sendMidi([0xB0, 63, 0]); advance(2);
+    eq('latched: Right views the next bar', seqState.barOffset, 1);
+    eq('and the module\'s page still stays', env.params['synth:bank'], '0');
+    sendMidi([0xB0, CC_LOOP, 127]); sendMidi([0xB0, CC_LOOP, 0]); advance(2);
+    seqState.barOffset = 0;
     delete env.params['synth:bank'];
+
+    /* Capture on such a track: the row cannot show the take, so the note view
+     * comes up by itself, drawn as the module sounds it (clip_notes_param). */
+    {
+        const { noteViewActive } = await import('../dist/esm/seq/note-view.js');
+        const { notePeekActive, notePeekTick, PEEK_MS } = await import('../dist/esm/seq/note-peek.js');
+        declareSteps({ step_buttons_param: 'step', clip_notes_param: 'clip_notes' });
+        engine.notes = '0.96.40';
+        let handed = null;             // one pad in, the triad it sounds out
+        Object.defineProperty(env.params, '0|synth:clip_notes', {
+            configurable: true, enumerable: true,
+            get: () => '0.96.48,0.96.52,0.96.55', set: (v) => { handed = v; },
+        });
+        const fill = globalThis.fill_rect, rows = new Set();
+        globalThis.fill_rect = (x, y, w, h, c) => { if (c === 1 && x === 0 && h === 11) rows.add(y); fill(x, y, w, h, c); };
+        seqState.lenSteps = 16; seqState.loopStart = 0; seqState.barOffset = 0;
+        engine.reset();
+        Object.assign(engine.status, { play: 1, cap: '2.0', nh: 'cap1' });
+        advance(220);                  // read the status, let any toast go
+        rows.clear();
+        sendMidi([0xB0, 52, 127]); sendMidi([0xB0, 52, 0]); advance(20);
+        eq('Capture commits', engine.ops.some((o) => o.startsWith('cap ')), true);
+        eq('and shows the take', noteViewActive(), true);
+        eq('without latching Loop', seqState.loopMode, false);
+        globalThis.fill_rect = fill;
+        eq('the module is handed the clip\'s pads', handed, '0.96.40');
+        eq('and its three notes are what is drawn', rows.size, 3);
+        stepTap(3);
+        eq('the steps stay the module\'s', env.params['synth:step'], '3');
+        eq('and leave the take on screen', notePeekActive(), true);
+        sendMidi([0xB0, 71, 1]); advance(2);
+        eq('a knob takes the screen back', noteViewActive(), false);
+        sendMidi([0xB0, 52, 127]); sendMidi([0xB0, 52, 0]); advance(2);
+        eq('it comes back with the next take', notePeekActive(), true);
+        notePeekTick(Date.now() + PEEK_MS + 1);
+        eq('and runs out by itself', notePeekActive(), false);
+        declareSteps({ pad_leds_param: 'pad_leds' });
+        sendMidi([0xB0, 52, 127]); sendMidi([0xB0, 52, 0]); advance(2);
+        eq('a track whose row shows the steps needs no peek', notePeekActive(), false);
+        engine.reset(); engine.notes = undefined; advance(2);
+        delete env.params['0|synth:clip_notes']; delete env.params['synth:clip_notes'];
+    }
 
     /* With loop_knob_param (Looper 606) Loop stays the module's. */
     declareSteps({ step_buttons_param: 'step', loop_knob_param: 'loop_knob' });

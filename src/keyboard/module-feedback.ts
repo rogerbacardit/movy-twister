@@ -23,6 +23,7 @@
  *   "track_mute_param":    "track_mute"    write-only: the track's mute (solo included) -> "1"/"0"
  *   "transport_param":    "transport"    write-only: Move's transport -> "play"/"stop"
  *   "held_pads_param":    "held_pads"    write-only: the notes of the pads held down -> "36,42", "-" = none
+ *   "clip_notes_param":   "clip_notes"   read/write: the clip's pads -> the notes they sound, "<tick>.<gate>.<pitch>,..."
  *
  * pad_leds: one byte (two hex digits) per RACK pad, pad 1 first — the same
  * numbering as the module's declared voices, so the module never needs to know
@@ -112,6 +113,11 @@
  * notes of the pads held on its track, lowest first, each time they change (RithmGen's
  * Beat Repeat loops only those). Notes from a USB keyboard are not in it.
  *
+ * clip_notes_param: a clip stores the pads that were pressed, which says nothing on
+ * screen when a MIDI FX turns them into chords. While the note view is up movy writes
+ * the clip's notes here and reads the same key back as the notes they sound (gate 0 =
+ * still held); an empty or null answer = draw them as stored (seq/note-view.ts).
+ *
  * display pos field: "<pos>", "<pos>,<mark>" or "<pos>,<mark>,<end>"; mark and end
  * 0..127 are a start / end marker column, absent (or negative) for none. An older
  * movy reads only the pos.
@@ -154,6 +160,7 @@ export interface FeedbackKeys {
     transportKey: string | null;
     heldKey: string | null;        // held_pads_param: which pads are down
     pageKey: string | null;
+    clipNotesKey: string | null;   // clip_notes_param: the clip's pads as the notes they sound
 }
 
 /** What the module said about the selected clip, as last read. */
@@ -199,11 +206,12 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         transportKey: keyOf(hierarchy.transport_param),
         heldKey: keyOf(hierarchy.held_pads_param),
         pageKey: keyOf(hierarchy.knob_page_param),
+        clipNotesKey: keyOf(hierarchy.clip_notes_param),
     };
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey || k.heldKey || k.stepUpKey || k.bankKey || k.plusMinusKey || k.footerKey || k.headerKey || k.shiftPadKey || k.screenKey ? k : null;
+        || k.muteKey || k.transportKey || k.heldKey || k.stepUpKey || k.bankKey || k.plusMinusKey || k.footerKey || k.headerKey || k.shiftPadKey || k.screenKey || k.clipNotesKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep

@@ -25,6 +25,22 @@ export function moduleOwnsStepRow(): boolean {
     return !!active()?.keys.stepKey;
 }
 
+/** The active track's module draws the clip as the notes it sounds (clip_notes_param). */
+export function moduleHasClipNotes(): boolean {
+    return !!active()?.keys.clipNotesKey;
+}
+
+/** The clip's notes ("tick.gate.pitch,...") as the module sounds them now. `list` =
+ *  a new clip to hand over, null = ask again about the last one (its root or octave
+ *  may have moved). Null = nothing to say: draw the notes as stored. */
+export function moduleClipNotes(list: string | null): string | null {
+    const a = active();
+    if (!a || !a.keys.clipNotesKey) return null;
+    const key = a.comp + ':' + a.keys.clipNotesKey, port = portFor(a.track);
+    if (list !== null) port.setParam(key, list);
+    return port.getParam(key) || null;
+}
+
 /** The active track's module takes Loop + knob. */
 export function moduleOwnsLoopKnobs(): boolean {
     return !!active()?.keys.loopKnobKey;

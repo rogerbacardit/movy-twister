@@ -23,6 +23,9 @@ far. Earlier work is summarised in the timeline below for context.
 
 ### Fixed
 
+- **Loop latches on ChordGen's tracks.** A tap showed the bars and the notes and took
+  them away again on release. It now stays until the next tap, which gives the step row
+  back to ChordGen's roots. Left / Right change the bar meanwhile, not the inversion.
 - **Swapping an instrument, turning a knob or changing an effect is saved on its own.**
   Only the sequencer's commands scheduled a save, so a new instrument followed by a
   power-off came back as the old one. Tracks, MIDI FX, sends, the master chain and the
@@ -31,6 +34,9 @@ far. Earlier work is summarised in the timeline below for context.
 
 ### Added
 
+- **What you captured on a ChordGen track, on screen**: the note view comes up for five
+  seconds after Capture, and it draws the chords that sound instead of the pads pressed
+  (`clip_notes_param`, `keyboard/module-feedback.ts`). Needs ChordGen 0.21.
 - **Slow choice knobs** (`knob_detents` in a module's `chain_params`): how far a knob turns
   per option, and with `peek: false` the option changes in place, without opening the list.
   Only modules that ask for it (Orchestra).

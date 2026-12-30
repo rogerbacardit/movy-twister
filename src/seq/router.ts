@@ -20,7 +20,7 @@ import {
 } from './constants.js';
 import { engineReady, seqCmd } from './engine.js';
 import { recToggle } from '../undo/rec-pass.js';
-import { loopHeld, loopLengthHeld, loopWheel } from './loop-mode.js';
+import { loopHeld, loopLengthHeld, loopWheel, stepRowIsBars } from './loop-mode.js';
 import { moveLoop } from './loop-window.js';
 import { momentaryGesture } from './momentary.js';
 import { sessionPad } from './session.js';
@@ -83,10 +83,10 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
         }
         /* A module that declares step_buttons_param owns the row on its own
          * track (Shift keeps the shifted step functions, Mute the mute map,
-         * held Loop the loop length, Session view the track selector). */
+         * held or latched Loop the bars, Session view the track selector). */
         const sb = d1 - STEP_NOTE_BASE, bit = 1 << sb;
         if (statusType === 0x90 && d2 > 0) {
-            if (!shiftHeld && !muteHeld() && !loopLengthHeld() && !seqState.sessionMode && !seqState.trackSelectHold
+            if (!shiftHeld && !muteHeld() && !stepRowIsBars() && !seqState.sessionMode && !seqState.trackSelectHold
                 && moduleStepButton(sb, true)) { moduleSteps |= bit; return true; }
         } else if (moduleSteps & bit) {          // the release of a press the module took
             moduleSteps &= ~bit;
@@ -165,7 +165,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
         if (brainLiveActive()) { brainArrow(dir, shiftHeld); return true; }   // Live: scene / song pages
         if (stepRecArrow(dir)) return true;
         if (loopLengthHeld()) { moveLoop(dir); return true; }
-        if (moduleBankArrow(dir)) return true;      // looper PERFORM: < > = effect page
+        if (!stepRowIsBars() && moduleBankArrow(dir)) return true;      // looper PERFORM: < > = effect page
         if (anyStepHeld()) return editNudge(dir, shiftHeld);
         if (engineReady()) { navigateBar(dir); return true; }
         return false;

@@ -114,6 +114,7 @@ import { stepPageState, stepPageAvailable } from '../seq/step-page.js';
 import { buildStepPageVM } from '../seq/step-page-vm.js';
 import { activeHasNote, maxBarOffset, seqState } from '../seq/state.js';
 import { engineReady } from '../seq/engine.js';
+import { notePeekTick } from '../seq/note-peek.js';
 import { noteViewActive, noteViewTick } from '../seq/note-view.js';
 import { stepPianoVM, stepPianoKey } from '../seq/step-piano.js';
 import { drawStepPiano } from '../renderer/step-piano.js';
@@ -715,6 +716,7 @@ function tickBody(): void {
         (seqState.sessionMode ? masterModel : activeModel)?.clearTouch();
     }
 
+    notePeekTick();
     seqToastTick();
     kitToastTick();
     favsLoadTick();

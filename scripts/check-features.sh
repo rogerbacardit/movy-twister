@@ -31,6 +31,7 @@ FEATURES=(
   "Track 1 pad colours to the Maschine|extPadsTick"
   "Touch strip bends the held KO FX|kofxBend"
   "Slow choice knobs a module asks for (Orchestra)|knob_detents"
+  "Captured chords on screen (ChordGen)|clip_notes_param"
 )
 # The same for what lives in the engine and the host: "name|file|grep pattern".
 SOURCES=(

@@ -272,6 +272,7 @@ await esbuild.build({
         resolve(root, 'src/seq/loop-strip.ts'),
         resolve(root, 'src/seq/note-layout.ts'),
         resolve(root, 'src/seq/note-view.ts'),
+        resolve(root, 'src/seq/note-peek.ts'),
         resolve(root, 'src/seq/step-piano.ts'),
         resolve(root, 'src/seq/piano-range.ts'),
         resolve(root, 'src/renderer/step-piano.ts'),

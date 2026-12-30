@@ -11,9 +11,11 @@ import { seqState } from './state.js';
 import { seqCmd, engineReady } from './engine.js';
 import { beginEdit, endEdit, CLOSE } from '../undo/group.js';
 import { noteCount, trackLabel } from '../undo/label.js';
-import { seqToast } from './render.js';
+import { notePeek } from './note-peek.js';
+import { seqHeaderAnnounce, seqToast, TOAST_TTL } from './render.js';
 import { appState } from '../app/state.js';
 import { mlog } from '../log.js';
+import { moduleOwnsStepRow } from '../keyboard/module-input.js';
 import { markDeleteActed } from './edit-ops.js';
 import { watchedTrack } from './watch.js';
 
@@ -102,6 +104,14 @@ export function captureClear(): void {
     seqState.capPending = 0;
 }
 
+/* The step row shows a take as lit steps. Where the row is the module's own
+ * (ChordGen's roots) the note view shows it instead. True = it does. */
+function showTake(): boolean {
+    if (!moduleOwnsStepRow()) return false;
+    notePeek();
+    return true;
+}
+
 /* Capture button. Hold Clear and press it to throw the buffer away — Move puts
  * that on Shift+Capture, but schwung's shim claims that combo for its skip-back
  * recorder and never forwards it, so a clear bound there would look like it
@@ -133,7 +143,9 @@ export function captureButton(clearHeld: boolean): void {
     seqCmd('cap ' + track);
     mlog('seq: capture commit trk=' + track + ' n=' + seqState.capPending);
     seqState.capPending = 0;
-    if (seqState.playing) seqToast('Captured');
+    if (!seqState.playing) return;          // the tempo overlay comes first; its dismissal shows the notes
+    if (!showTake()) seqToast('Captured');
+    else seqHeaderAnnounce('Captured', TOAST_TTL);   // a toast would sit where the notes go
 }
 
 /** Jog while the selector is up: apply another candidate immediately. */
@@ -176,5 +188,6 @@ export function captureDismiss(by?: number[]): void {
     if (by) mlog('seq: capture dismissed by ' + by.map((b) => b.toString(16)).join(' '));
     seqCmd('capdone');
     endEdit('capture:' + watchedTrack());
+    if (by) showTake();
     appState.dirty = true;
 }

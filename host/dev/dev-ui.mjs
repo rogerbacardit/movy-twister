@@ -53,7 +53,7 @@ const padCtx = {
 };
 
 /* RithmGen on T1's MIDI FX, answering as its C code does (env WEB_DEV_GEN=none: no track has it). */
-const STYLES = 'french_touch industrial pop_rock_alt minimal full_bigbeat jazz_fusion bossa_nova experimental reggaeton dembow dancehall one_drop dub_steppers nyabinghi cumbia son_clave bachata afrobeats amapiano organic_house lofi trip_hop downtempo ambient_pulse ambient_drift ambient_tribal phasing dub_techno microhouse uk_garage half_time motorik'.split(' ');
+const STYLES = 'french_touch industrial pop_rock_alt minimal full_bigbeat jazz_fusion bossa_nova experimental reggaeton dembow dancehall one_drop dub_steppers nyabinghi cumbia son_clave bachata afrobeats amapiano organic_house lofi trip_hop downtempo ambient_pulse ambient_drift ambient_tribal phasing dub_techno microhouse uk_garage half_time motorik tangos_flamencos rumba_flamenca bulerias solea_alegrias seguiriya tanguillos flamenco_pop flamenco_trap salsa merengue cha_cha_cha guaguanco samba'.split(' ');
 const SHORT = STYLES.map((s) => ({ reggaeton: 'RGTN', french_touch: 'FRNC' }[s] ?? s.replace(/_/g, '').slice(0, 4).toUpperCase()));
 const rg = { style: 8, density: 62, variation: 30, triplet: 0, layers: 9, swap: 0, interval: 2, offset: 3, grid: 2, grid_var: 0, play: 1, follow: 0, seed: 7 };
 const rgSet = (k, v) => { if (k === 'regen') rg.seed++; else rg[k] = +v; if (k === 'style') Object.assign(rg, { density: 40 + v % 5 * 8, variation: 25, triplet: 0, layers: 6 + v % 8 }); };

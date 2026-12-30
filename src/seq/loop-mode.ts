@@ -10,6 +10,10 @@
  *                       gestures above are for the LATCHED view (tap Loop).
  * - Hold Loop + < / >    → slide the loop one bar (loop-window.ts).
  *
+ * All of it works on a track whose module uses the step row itself (ChordGen's
+ * roots): the row is bars while Loop is down or latched, and the module's again
+ * after the next tap. Only a module that takes Loop too (Looper 606) keeps both.
+ *
  * The engine owns the loop window; this module only emits `loop`/`dbl`
  * commands and the optimistic mirror is corrected by the next status poll. */
 
@@ -53,9 +57,7 @@ export function loopButton(down: boolean): void {
         held = true;
         if (seqState.sessionMode) return;
         if (moduleOwnsLoop()) return;
-        /* A module's own step row (ChordGen's roots) lends itself to the bars
-         * only while Loop is down: the view never latches there. */
-        loopPrev = seqState.loopMode && !moduleOwnsStepRow();
+        loopPrev = seqState.loopMode;
         momentaryDown(CC_LOOP_BTN, () => {
             seqState.loopMode = loopPrev;
             appState.dirty = true;   // erase the readout band on the way out
@@ -71,7 +73,7 @@ export function loopButton(down: boolean): void {
          * sessionMode guard is for the press that STARTED in Track view and is
          * released after a view change: there are no bars in front of the user
          * to toggle away from. */
-        if (momentaryUp(CC_LOOP_BTN) === 'tap' && (loopPrev || moduleOwnsStepRow()) && !seqState.sessionMode) {
+        if (momentaryUp(CC_LOOP_BTN) === 'tap' && loopPrev && !seqState.sessionMode) {
             seqState.loopMode = false; // tap while already in Loop → back to Note
             appState.dirty = true;
             seqHeaderAnnounce('Note');
@@ -87,6 +89,11 @@ export function loopHeld(): boolean {
  * modifier there, the row is never bars. */
 function moduleOwnsLoop(): boolean {
     return moduleOwnsStepRow() && moduleOwnsLoopKnobs();
+}
+
+/** The step row shows bars, whoever owns it otherwise: Loop is down or latched. */
+export function stepRowIsBars(): boolean {
+    return (held || seqState.loopMode) && !seqState.sessionMode && !moduleOwnsLoop();
 }
 
 /** Loop is down and it is Movy's: steps set the loop's length, < / > move it. */

@@ -47,6 +47,7 @@ import { appState, padOwnerModel, trackIsDrum, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWS
 import { mainPageActive, mainPageRelease } from '../seq/main-page.js';
 import { mixerPageActive } from '../seq/mixer-page.js';
 import { mixerJog, mixerKnobTouch, mixerKnobTurn } from '../seq/mixer-input.js';
+import { notePeekInput } from '../seq/note-peek.js';
 import { noteViewActive } from '../seq/note-view.js';
 import { clipPageActive, clipPageRelease } from '../seq/clip-page.js';
 import { clickVolumeTurn } from '../seq/click-volume.js';
@@ -258,6 +259,7 @@ export function onMidiMessageInternal(data: number[]): void {
      * assembly, Back and the knobs while it is up — canvas-dive-input.ts. */
     if (canvasDiveTakes(data)) { appState.dirty = true; return; }
 
+    notePeekInput(data);
     if (captureOverlayActive()) {
         const action = captureOverlayAction(data);
         if (action === 'jog') { captureJog(decodeDelta(data[2])); return; }

@@ -14,11 +14,11 @@ export async function run() {
 
     eq('no declaration -> null', feedbackKeysOf({ pad_layout: 'drums' }), null);
     eq('both keys read', JSON.stringify(feedbackKeysOf({ pad_leds_param: 'pad_leds', status_text_param: 'status_text' })),
-       '{"ledsKey":"pad_leds","textKey":"status_text","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"stepUpKey":null,"bankKey":null,"plusMinusKey":null,"footerKey":null,"headerKey":null,"shiftPadKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"heldKey":null,"pageKey":null}');
+       '{"ledsKey":"pad_leds","textKey":"status_text","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"stepUpKey":null,"bankKey":null,"plusMinusKey":null,"footerKey":null,"headerKey":null,"shiftPadKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"heldKey":null,"pageKey":null,"clipNotesKey":null}');
     eq('one key is enough', JSON.stringify(feedbackKeysOf({ status_text_param: 't' })),
-       '{"ledsKey":null,"textKey":"t","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"stepUpKey":null,"bankKey":null,"plusMinusKey":null,"footerKey":null,"headerKey":null,"shiftPadKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"heldKey":null,"pageKey":null}');
+       '{"ledsKey":null,"textKey":"t","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"stepUpKey":null,"bankKey":null,"plusMinusKey":null,"footerKey":null,"headerKey":null,"shiftPadKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"heldKey":null,"pageKey":null,"clipNotesKey":null}');
     eq('display and delete keys read', JSON.stringify(feedbackKeysOf({ display_param: 'd', delete_pad_param: 'x' })),
-       '{"ledsKey":null,"textKey":null,"displayKey":"d","deleteKey":"x","stepKey":null,"stepLedsKey":null,"stepUpKey":null,"bankKey":null,"plusMinusKey":null,"footerKey":null,"headerKey":null,"shiftPadKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"heldKey":null,"pageKey":null}');
+       '{"ledsKey":null,"textKey":null,"displayKey":"d","deleteKey":"x","stepKey":null,"stepLedsKey":null,"stepUpKey":null,"bankKey":null,"plusMinusKey":null,"footerKey":null,"headerKey":null,"shiftPadKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"heldKey":null,"pageKey":null,"clipNotesKey":null}');
 
     eq('short string is rejected', parsePadLeds('0102'), null);
     eq('non-hex is rejected', parsePadLeds('zz'.repeat(32)), null);
@@ -124,6 +124,7 @@ export async function run() {
     eq('loop knob write: Shift = fine', loopKnobWrite(k3, 1, 1, true)[1], '2:1:1');
     eq('loop knob write: a zero turn is nothing', loopKnobWrite(k3, 1, 0, false), null);
     eq('no loop key, no write', loopKnobWrite(feedbackKeysOf({ pad_leds_param: 'p' }), 1, 1, false), null);
+    eq('clip_notes_param alone declares feedback', feedbackKeysOf({ clip_notes_param: 'cn' }).clipNotesKey, 'cn');
     const sl = Array.from({ length: 16 }, (_, i) => (i + 1).toString(16).padStart(2, '0')).join('');
     eq('step leds: 32 hex digits -> 16 bytes', parseStepLeds(sl)[15], 16);
     eq('step leds: short is rejected', parseStepLeds('0102'), null);

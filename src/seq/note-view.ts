@@ -1,6 +1,11 @@
 /* Loop-mode note view: while Loop mode is on in a Track view, the screen above
  * the Loop strip shows the watched clip's notes (layout: note-layout.ts) and the
- * knobs do nothing.
+ * knobs do nothing. Capture borrows it for a moment too (note-peek.ts).
+ *
+ * A clip holds the pads that were pressed. Behind a MIDI FX that makes chords of
+ * them (ChordGen) those are not the notes heard, so a module that declares
+ * clip_notes_param is handed the list and its answer is what gets drawn; it is
+ * asked again every ASK_MS, because its root or octave can move under the clip.
  *
  * Cost: the note list is fetched only when the engine's digest (`nh=`) moves,
  * at most every FETCH_MS, and only while the view is up. The view is painted
@@ -10,17 +15,22 @@
 import { W } from '../renderer/layout.js';
 import { appState, VIEW_CHAIN, VIEW_KEYS, VIEW_KNOBS } from '../app/state.js';
 import { paramGet } from '../host/param.js';
+import { moduleClipNotes, moduleHasClipNotes } from '../keyboard/module-input.js';
 import { columnSpans, hatchRows, layoutNotes, NV_BOT, NV_TOP, type NoteEv, type NoteRun } from './note-layout.js';
+import { notePeekActive } from './note-peek.js';
 import { drawSeqHeader, seqHeaderActive, stripPlayheadX, stripWindow } from './render.js';
 import { seqState } from './state.js';
 
 /* Recording turns every pad hit into a digest change; a get blocks a few ms
  * on device, so a busy take is sampled rather than chased. */
 const FETCH_MS = 100;
+const ASK_MS = 500;
 const HEADER_H = 9;
 
 let notes: NoteEv[] = [];
-let fetchedHash = '';
+let fetchedHash = '';      // track + the engine's digest the list belongs to
+let shown = '';            // the list on screen, as text
+let rev = 0;               // moves with `shown`: the layout's key
 let lastFetchMs = -FETCH_MS;
 let runs: NoteRun[] = [];
 let drawnKey = '';
@@ -28,7 +38,7 @@ let playX = -1;
 
 /** Loop mode owns the screen and the knobs in the Track views. */
 export function noteViewActive(): boolean {
-    if (!seqState.loopMode || seqState.sessionMode) return false;
+    if (!(seqState.loopMode || notePeekActive()) || seqState.sessionMode) return false;
     const v = appState.currentView;
     return v === VIEW_KNOBS || v === VIEW_CHAIN || v === VIEW_KEYS;
 }
@@ -43,13 +53,31 @@ export function parseNoteList(s: string): NoteEv[] {
     return out;
 }
 
+/* The digest alone would take another track's identical clip for this one's. */
+function wanted(): string { return appState.activeTrack.index + ':' + seqState.noteHash; }
+
+function show(list: string): void {
+    if (list === shown) return;
+    shown = list;
+    rev++;
+    notes = parseNoteList(list);
+}
+
 function refresh(nowMs: number): void {
-    if (seqState.noteHash === fetchedHash || nowMs - lastFetchMs < FETCH_MS) return;
+    const age = nowMs - lastFetchMs;
+    if (age < FETCH_MS) return;
+    if (wanted() === fetchedHash) {
+        if (age < ASK_MS || !shown || !moduleHasClipNotes()) return;
+        lastFetchMs = nowMs;
+        const again = moduleClipNotes(null);
+        if (again) show(again);
+        return;
+    }
     lastFetchMs = nowMs;
     const s = paramGet('notes');
     if (s === null) return;          // no engine: keep what is shown, ask again
-    fetchedHash = seqState.noteHash;
-    notes = parseNoteList(s);
+    fetchedHash = wanted();
+    show(moduleClipNotes(s) ?? s);
 }
 
 /* A held (still-recording) note has gate 0: it ends at the playhead, or at the
@@ -94,7 +122,7 @@ export function noteViewTick(repainted: boolean, nowMs: number = Date.now()): vo
      * the tick, or a hold would repaint the whole view every tick. */
     const heldCol = heldEnd < 0 ? -1
         : Math.floor(((heldEnd - win.fromBar * 384) * win.segW) / 384);
-    const key = `${fetchedHash}|${notes.length}|${win.fromBar}|${win.bars}|${win.segW}|${heldCol}`;
+    const key = `${fetchedHash}|${rev}|${notes.length}|${win.fromBar}|${win.bars}|${win.segW}|${heldCol}`;
     if (repainted || key !== drawnKey) {
         if (key !== drawnKey) runs = layoutNotes(list, win).runs;
         drawnKey = key;
@@ -111,13 +139,14 @@ export function noteViewTick(repainted: boolean, nowMs: number = Date.now()): vo
 /** Test hook: the list as if just fetched for the current digest. */
 export function seedNoteViewForTest(list: NoteEv[]): void {
     notes = list;
-    fetchedHash = seqState.noteHash;
+    fetchedHash = wanted();
 }
 
 /** A fresh session (or a test): nothing fetched, nothing on screen. */
 export function resetNoteView(): void {
     notes = [];
     fetchedHash = '';
+    shown = '';
     lastFetchMs = -FETCH_MS;
     runs = [];
     drawnKey = '';

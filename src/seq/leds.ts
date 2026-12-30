@@ -21,7 +21,7 @@ import { sessionPaintGrid } from './session.js';
 import { sceneStepLed, songSceneRowActive } from './song.js';
 import { sessionButtonHeld, sessionStepLed, trackSelectActive } from './track-select.js';
 import { muteHeld } from './router-buttons.js';
-import { loopLengthHeld } from './loop-mode.js';
+import { loopLengthHeld, stepRowIsBars } from './loop-mode.js';
 import { loopCanMove } from './loop-window.js';
 import { loopEndBar, loopStartBar, occHasStep, seqState, stepInLoop } from './state.js';
 import { stepRecActive, stepRecCanGoLeft, stepRecHead } from './step-rec.js';
@@ -354,7 +354,7 @@ export function seqLedsTick(
     /* A module that declares step_buttons_param and step_leds_param paints the
      * row itself (keyboard/module-feedback.ts). */
     const modSteps = feedbackStepLeds(appState.activeTrack.index);
-    if (modSteps && !seqState.loopMode) {
+    if (modSteps && !stepRowIsBars()) {
         const tickNo = feedbackTickNo();
         for (let i = 0; i < NUM_STEP_BUTTONS; i++) {
             cachedSetLED(STEP_NOTE_BASE + i, padLedColor(modSteps[i], tickNo));

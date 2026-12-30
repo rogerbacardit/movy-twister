@@ -1233,11 +1233,12 @@ length; **tap** it to latch the view, and the step row is a bar selector:
 
 **Holding Loop + a step** is the quick way to a length: step 1 is one bar, step 4
 four, step 16 all sixteen. The loop keeps its start, so one that begins at bar 3
-stops growing at bar 16. Shortening never deletes notes. It works on tracks whose
-module uses the step row for itself too (ChordGen's roots): the row shows bars
-while Loop is down and goes back to the module when you let go. A module that
-takes Loop as well (Looper 606) keeps it, and in Session view Loop still means
-scenes.
+stops growing at bar 16. Shortening never deletes notes.
+
+It all works on tracks whose module uses the step row for itself too (ChordGen's
+roots): the row shows bars while Loop is down or latched, and the next tap on
+Loop gives it back to the module. A module that takes Loop as well (Looper 606)
+keeps it, and in Session view Loop still means scenes.
 
 To loop another bar, **hold Loop and press Right**: a 1-bar loop on bar 1 becomes a
 1-bar loop on bar 2, and Left brings it back. The arrows on their own only change
@@ -1290,6 +1291,10 @@ the selected bar.
 Navigating past the end of the loop shows a **`+`** for the empty bar you have
 stepped into. Add a note there and it becomes part of the loop, so a part grows
 by simply playing into the next bar:
+On a ChordGen track (0.21 or later) the notes are the **chords that sound**, not
+the pads you pressed, whatever instrument they play. They follow the octave, the
+root and the inversion as you change them. A strum or an arp is drawn as its chord.
+
 
 ![Navigated past the loop](docs/assets/note_view_plus.png)
 
@@ -1448,6 +1453,11 @@ recalls its own Movy project.
 Saving happens a few seconds after you stop changing things, when you switch to
 another set, and when you close Movy — so leaving immediately after an edit
 keeps it. Nothing is written when nothing has changed.
+
+**Seeing what you captured.** The step row shows it, except where the row is the
+module's own (ChordGen's roots). There the [note view](#the-loop-view) comes up by
+itself for five seconds. Pads, steps and Play leave it up; any knob or other
+button takes you back to the page. Tap **Loop** to see it again.
 
 Each set keeps a couple of rotating backup copies of its sequence alongside the
 main file. If the Move loses power or a crash interrupts a save, Movy detects

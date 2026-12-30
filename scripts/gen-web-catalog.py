@@ -55,8 +55,8 @@ order = re.search(r"const STYLES = '([^']+)'", (ROOT / "host/dev/dev-ui.mjs").re
 kits = (ROOT / "host/web/kits.html").read_text()
 kits = kits[kits.index("STYLE = {"):]
 label = {k: (n, g) for k, n, g in re.findall(r"(\w+): \['((?:[^'\\]|\\.)*)', (\w+)\]", kits[:kits.index("};")])}
-STYLES = [[{"MIN": "Minimal"}.get(label[x][1], label[x][1].title()) if x in label else "Other", i, [label.get(x, (x.replace("_", " ").title(), ""))[0]]] for i, x in enumerate(order)]
-mods["rithmgen"] = {"n": "RithmGen", "k": "midi", "f": "generator", "d": "Drum pattern generator with 32 styles", "p": [{"key": "style", "name": "", "runs": STYLES}]}
+STYLES = [[{"MIN": "Minimal", "FLAM": "Flamenco"}.get(label[x][1], label[x][1].title()) if x in label else "Other", i, [label.get(x, (x.replace("_", " ").title(), ""))[0]]] for i, x in enumerate(order)]
+mods["rithmgen"] = {"n": "RithmGen", "k": "midi", "f": "generator", "d": "Drum pattern generator with 45 styles", "p": [{"key": "style", "name": "", "runs": STYLES}]}
 mods["chordgen"] = {"n": "ChordGen", "k": "midi", "f": "chord", "d": "Chords and keyboard on the pads"}
 mods["guitarfx"] = {"n": "Guitar FX", "k": "midi", "f": "guitar", "d": "Guitar tools as a MIDI FX"}
 out = ROOT / "host/web/catalog.js"
