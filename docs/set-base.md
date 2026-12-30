@@ -1,10 +1,11 @@
 # Set base: defaults when a Set opens
 
-Opening a Set (Movy start-up, every Set change, coming back through the
-setlist) restores the synths, track FX (fx1/fx2), sends and each track's
-volume / pan / mute from the Set's **base**, not from whatever was played last.
-What the user touches live stays while the Set is open and is gone on the next
-open.
+> **Since 2026-12-18 (`d2569f41`) a Set opens from its live `chains.json`, exactly
+> as it was left.** The base is only the fallback for a live file that is missing
+> or torn. Where the text below says an open loads the base, read it that way.
+
+The base holds the synths, track FX (fx1/fx2), sends and each track's volume /
+pan / mute as the user last pinned them.
 
 - File: `<library>/Sets/<uuid>/chains.base.json`, beside `chains.json`. Same
   length-prefixed chain document (6 fields per record: slot, component, module,

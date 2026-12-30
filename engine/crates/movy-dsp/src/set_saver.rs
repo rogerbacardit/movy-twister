@@ -1182,10 +1182,11 @@ mod tests {
         assert!(std::path::Path::new(&format!("{root}/{id}/seq-state.json")).exists());
     }
 
-    /* First open makes the base; a later open loads the base even though the
-     * live chains differ; the `base` command replaces it. */
+    /* First open makes the base; a later open still loads the LIVE chains (a Set
+     * opens as it was left); the base answers only when the live file cannot,
+     * and the `base` command replaces it. */
     #[test]
-    fn open_loads_the_base_and_the_command_replaces_it() {
+    fn open_loads_the_live_chains_and_the_base_is_the_fallback() {
         let root = tmp("base");
         let doc = |m: &str| crate::chain_state::pack(&["0".into(), "synth".into(), m.into(),
             "".into(), "1.0000,0.0000,0".into(), "".into()]);
@@ -1200,7 +1201,14 @@ mod tests {
         st.write("u1", "movy1\ncl 0 0 16 0 0:24:60:100\n", 2, &doc("b")).unwrap();
         sv.submit(Job::Open { uuid: "u1".into(), seed: None });
         sv.drain_for_test();
-        assert_eq!(sv.take_loaded().unwrap().1, doc("a"), "the base wins over the live chains");
+        assert_eq!(sv.take_loaded().unwrap().1, doc("b"), "a Set opens as it was left");
+        assert_eq!(st.read_base("u1").as_deref(), Some(doc("a").as_str()), "and its base is untouched");
+
+        std::fs::write(st.chains_path("u1"), "torn").unwrap();
+        sv.submit(Job::Open { uuid: "u1".into(), seed: None });
+        sv.drain_for_test();
+        assert_eq!(sv.take_loaded().unwrap().1, doc("a"), "the base stands in for a torn live file");
+        st.write("u1", "movy1\ncl 0 0 16 0 0:24:60:100\n", 2, &doc("b")).unwrap();
 
         sv.submit(Job::Base { uuid: "u1".into() });
         sv.drain_for_test();

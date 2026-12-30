@@ -71,7 +71,7 @@ export async function run() {
     }
 
     /* ── the Set base ───────────────────────────────────────────────────── */
-    _log('\nSet base: open restores chains.base.json, Mute + Capture replaces it:');
+    _log('\nSet base: a Set opens as it was left, the base is the fallback, Mute + Capture replaces it:');
     const { loadSet } = await import('../../dist/esm/seq/set-load.js');
     const { uuidToChainsPath, uuidToChainsBasePath, uuidToStatePath, uuidToUiStatePath } =
         await import('../../dist/esm/seq/set-context.js');
@@ -99,18 +99,23 @@ export async function run() {
         eq('the first open created the base from chains.json', fs.files[uuidToChainsBasePath('S1')], DOC_LIVE);
         uninstallMockEngine(); uninstallMockFs();
     }
-    {   /* open with a base: the base loads even though the live file differs */
+    {   /* open with a base that differs: the live file still wins (d2569f41) */
         const fs = installMockFs({ ...files(), [uuidToChainsBasePath('S1')]: DOC_BASE }); const eng = installMockEngine();
         loadSet('S1');
-        eq('base wins over a differing chains.json', lastDoc(eng), '0,synth,obxd');
-        eq('and no extra track from the live file', eng.params.chains.includes('dexed'), false);
+        eq('chains.json wins over a differing base', lastDoc(eng), '0,synth,obxd,1,synth,dexed');
         eq('open never rewrites the base', fs.files[uuidToChainsBasePath('S1')], DOC_BASE);
         eq('clips (seq-state) untouched', fs.files[uuidToStatePath('S1')], SEQ);
         eq('ui-state (KO FX) untouched', fs.files[uuidToUiStatePath('S1')], UI);
         eq('chains.json untouched by the UI', fs.files[uuidToChainsPath('S1')], DOC_LIVE);
-        /* switch away and come back: restored again, whatever was played meanwhile */
         loadSet('S1');
-        eq('leaving and returning restores the base again', lastDoc(eng), '0,synth,obxd');
+        eq('leaving and returning opens it as it was left', lastDoc(eng), '0,synth,obxd,1,synth,dexed');
+        uninstallMockEngine(); uninstallMockFs();
+    }
+    {   /* an unreadable live file: the base stands in */
+        installMockFs({ ...files(), [uuidToChainsPath('S1')]: 'garbage', [uuidToChainsBasePath('S1')]: DOC_BASE });
+        const eng = installMockEngine();
+        loadSet('S1');
+        eq('a torn chains.json falls back to the base', lastDoc(eng), '0,synth,obxd');
         uninstallMockEngine(); uninstallMockFs();
     }
     {   /* an unreadable base is not a base */
