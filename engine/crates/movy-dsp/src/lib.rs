@@ -145,7 +145,7 @@ pub(crate) fn parse_mix(val: &str) -> Option<crate::mixer::TrackMix> {
 }
 
 const DEFAULT_BPM_X100: u32 = 12000;
-const ENGINE_VERSION: &str = "0.109.0";
+const ENGINE_VERSION: &str = "0.111.0";
 
 /* Blocks between autosaves. The callback runs at ~344 Hz, so this is ~2 s —
  * flash on this device is not free and the sequencer is dirty constantly while
@@ -223,6 +223,10 @@ struct Instance {
     set_bad: String,
     /// Next block at which an autosave may run. Rate limits flash writes.
     save_at: u64,
+    /// The longest a save's read of the Set has held the audio thread, in µs.
+    /// Logged as it grows: the read asks every module for its state, so only a
+    /// real Set on a real Move can say what it costs (a block is 2900).
+    save_read_us: u128,
     /// The Set a `set preload` asked for, and whether its chains document is
     /// still on its way from the saver thread.
     pre_uuid: String,
@@ -266,6 +270,7 @@ impl Instance {
             set_bad: String::new(),
             set_applied: 0,
             save_at: 0,
+            save_read_us: 0,
             pre_uuid: String::new(),
             pre_waiting: false,
             open_bar: false,
@@ -657,6 +662,8 @@ impl Instance {
              * `master_fx:` key layout with movy's prefix (master_chain.rs). */
             _ if key.starts_with("mfx:") => {
                 self.chains.master_param(&key[4..], val);
+                // The master's level is the volume knob's, not the Set's.
+                if key != "mfx:vol" { self.chain_edited(key.ends_with(":module")); }
             }
             /* `snd<n>:<rest>` addresses send bus n. Module loads are diverted
              * into the same queue chain loads use, so a set that opens with two
@@ -668,6 +675,7 @@ impl Instance {
                         "state" => self.chains.set_send_state(bus, val),
                         _ => self.chains.send_param(bus, rest, val),
                     }
+                    self.chain_edited(rest == "module");
                 }
             }
             /* `ch<N>:<rest>` addresses movy chain N (0-11 = tracks 5-16).
@@ -676,6 +684,10 @@ impl Instance {
              * forward. */
             _ if key.starts_with("ch") => {
                 if let Some((slot, rest)) = parse_chain_key(key) {
+                    /* Notes and lane binds are traffic, not something a Set holds. */
+                    if !matches!(rest, "midi" | "lane" | "lanes") {
+                        self.chain_edited(rest.ends_with(":module"));
+                    }
                     if let Some(component) = rest.strip_suffix(":module") {
                         self.chains.request_load(slot, component, val);
                     } else if let Some(component) = rest.strip_suffix(":state") {
@@ -937,6 +949,22 @@ impl Instance {
         Some(set_saver::Job::Save { uuid, payload, gen: self.set_gen, chains })
     }
 
+    /// An instrument, effect or mixer was written: that is an edit to the Set
+    /// as much as a step is, and until 0.111.0 only the sequencer's commands
+    /// scheduled a save — an instrument swapped and nothing else touched was
+    /// gone at the next power-off.
+    ///
+    /// The save is taken a cadence AFTER the first edit rather than at once:
+    /// it reads every module's state on the audio thread, so a knob sweep must
+    /// cost one read per cadence, not one per detent. A new module restarts
+    /// that wait, to be read once it has settled into what it was given.
+    fn chain_edited(&mut self, new_module: bool) {
+        if new_module || !self.engine.dirty {
+            self.save_at = self.save_at.max(self.blocks + SAVE_BLOCKS);
+        }
+        self.engine.dirty = true;
+    }
+
     /// The Set's bytes are in: sequence now, chains off-thread (or swapped in
     /// from a finished preload).
     fn apply_loaded(&mut self, payload: String, chains: String, gen: u32) {
@@ -1053,10 +1081,18 @@ impl Instance {
         /* Not while an open is in flight: see `open_pending`. The flag stays
          * set, so the edit is saved once the Set is in — or dropped by the
          * load, which is right, since it belonged to the Set being left. */
-        if !self.open_pending && !self.chains.restoring() && self.engine.dirty
+        /* Nor while a module is still queued: the set already names it, and the
+         * one it replaces is still there to answer for its state. */
+        if !self.open_pending && self.chains.pending_loads() == 0 && self.engine.dirty
             && self.blocks >= self.save_at {
+            let t_read = std::time::Instant::now();
             let payload = seq_core::persist::serialize(&self.engine);
             let chains = chain_state::serialize(&mut self.chains);
+            let us = t_read.elapsed().as_micros();
+            if us > self.save_read_us {
+                self.save_read_us = us;
+                host::log(&format!("set: reading it to save took {us} us, the longest yet"));
+            }
             self.engine.dirty = false;
             self.save_at = self.blocks + SAVE_BLOCKS;
             /* Identical bytes are not a save. The dirty flag says an edit was
@@ -2030,5 +2066,132 @@ mod tests {
             inst.render(&mut audio);
         }
         assert!(!inst.engine.dirty, "a save must have been taken");
+    }
+
+    std::thread_local! {
+        static SYNTH_STATE: core::cell::RefCell<String> = const { core::cell::RefCell::new(String::new()) };
+    }
+
+    unsafe extern "C" fn keep_param(_i: *mut c_void, _key: *const c_char, val: *const c_char) {
+        let v = unsafe { CStr::from_ptr(val) }.to_string_lossy().into_owned();
+        SYNTH_STATE.with(|s| *s.borrow_mut() = v);
+    }
+
+    unsafe extern "C" fn tell_state(_i: *mut c_void, key: *const c_char, buf: *mut c_char, len: core::ffi::c_int) -> core::ffi::c_int {
+        if unsafe { CStr::from_ptr(key) }.to_bytes() != b"synth:state" { return -1; }
+        SYNTH_STATE.with(|s| {
+            let s = s.borrow();
+            if s.len() as core::ffi::c_int >= len { return -1; }
+            unsafe { core::ptr::copy_nonoverlapping(s.as_ptr() as *const c_char, buf, s.len()); }
+            s.len() as core::ffi::c_int
+        })
+    }
+
+    /// A Set opened and saved once, with an instrument on track 1 whose saved
+    /// state is the last value written to it. Everything is at rest: whatever
+    /// reaches the disk from here on was caused by the test.
+    fn set_at_rest(name: &str) -> (Instance, String) {
+        const SET: &str = "movy1\nbpm 12000\ncl 0 0 16 0 0:24:60:100\n";
+        let api: &'static ffi::plugin_api_v2_t = Box::leak(Box::new(ffi::plugin_api_v2_t {
+            api_version: 0, create_instance: None, destroy_instance: None, on_midi: None,
+            set_param: Some(keep_param), get_param: Some(tell_state), get_error: None, render_block: None,
+        }));
+        let dir = saver_tmp(name);
+        crate::set_store::SetStore::new(&dir).write("u1", SET, 7, "0\n").unwrap();
+        SYNTH_STATE.with(|s| *s.borrow_mut() = "as-opened".into());
+        let mut inst = Instance::new();
+        inst.set_param("setsdir", &dir);
+        inst.set_param("set", "open u1");
+        inst.saver.as_ref().unwrap().drain_for_test();
+        let mut audio = [0i16; 256];
+        inst.render(&mut audio);
+        inst.set_param("ch0:synth:module", "plaits");
+        inst.chains.install_for_test(0, chain_host::ChainInstance::for_test(api));
+        inst.engine.dirty = true;
+        run_blocks(&mut inst, 2 * SAVE_BLOCKS + 4);
+        assert!(!inst.engine.dirty, "at rest: nothing left to save");
+        (inst, format!("{dir}/u1/chains.json"))
+    }
+
+    fn run_blocks(inst: &mut Instance, n: u64) {
+        let mut audio = [0i16; 256];
+        for _ in 0..n { inst.render(&mut audio); }
+        inst.saver.as_ref().unwrap().drain_for_test();
+    }
+
+    /* The instruments are part of the Set, and nothing but a sequencer command
+     * used to schedule a save: swap an instrument, power off, and the old one
+     * was back (a user's strings became the previous piano, 2026-12-29). */
+    #[test]
+    fn an_instrument_swapped_on_its_own_is_saved() {
+        let (mut inst, chains) = set_at_rest("swap");
+        inst.set_param("ch0:synth:module", "orchestra");
+        run_blocks(&mut inst, SAVE_BLOCKS + 4);
+        let disk = std::fs::read_to_string(&chains).unwrap();
+        assert!(disk.contains("orchestra") && !disk.contains("plaits"), "{disk:?}");
+    }
+
+    #[test]
+    fn a_knob_turned_on_its_own_is_saved() {
+        let (mut inst, chains) = set_at_rest("knob");
+        inst.set_param("ch0:synth:cutoff", "0.73");
+        run_blocks(&mut inst, SAVE_BLOCKS + 4);
+        let disk = std::fs::read_to_string(&chains).unwrap();
+        assert!(disk.contains("0.73"), "{disk:?}");
+    }
+
+    #[test]
+    fn a_send_or_master_effect_changed_on_its_own_is_saved() {
+        for (key, module) in [("snd0:module", "mverb"), ("mfx:fx1:module", "tapedelay")] {
+            let (mut inst, chains) = set_at_rest("fx");
+            inst.set_param(key, module);
+            run_blocks(&mut inst, SAVE_BLOCKS + 4);
+            let disk = std::fs::read_to_string(&chains).unwrap();
+            assert!(disk.contains(module), "{key}: {disk:?}");
+        }
+    }
+
+    /* Reading every module's state costs audio time, so a sweep is one save
+     * every couple of seconds and not one per detent — and a sweep that never
+     * stops still gets saved. */
+    #[test]
+    fn a_long_knob_sweep_saves_at_the_usual_cadence() {
+        let (mut inst, _) = set_at_rest("sweep");
+        let gen0 = inst.set_gen;
+        let mut audio = [0i16; 256];
+        for i in 0..(5 * SAVE_BLOCKS) {
+            inst.set_param("ch0:synth:cutoff", &format!("{i}"));
+            inst.render(&mut audio);
+        }
+        let saves = inst.set_gen - gen0;
+        assert!((3..=5).contains(&saves), "{saves} saves in five cadences");
+    }
+
+    /* Notes and lane binds are not what a Set holds. Playing would otherwise
+     * have every module asked for its state every two seconds. */
+    #[test]
+    fn playing_a_chain_or_binding_a_lane_schedules_no_save() {
+        let (mut inst, _) = set_at_rest("notes");
+        for (key, val) in [("ch0:midi", "144.60.100"), ("ch0:lane", "0|i|0|127|synth:x"),
+                           ("ch0:lanes", "1|i|0|127|synth:y")] {
+            inst.set_param(key, val);
+            assert!(!inst.engine.dirty, "{key}");
+        }
+    }
+
+    /* `desired` names the new module the moment it is asked for, while the old
+     * one still answers for its state until the queue is served. A save in
+     * between would file the old instrument's state under the new one's name. */
+    #[test]
+    fn a_save_waits_for_a_module_that_is_still_being_loaded() {
+        let (mut inst, _) = set_at_rest("midload");
+        inst.set_param("ch0:synth:cutoff", "0.5");
+        run_blocks(&mut inst, SAVE_BLOCKS - 1);
+        let gen0 = inst.set_gen;
+        inst.set_param("ch0:synth:module", "orchestra");
+        inst.save_at = 0;
+        inst.service_set();
+        assert_eq!(inst.set_gen, gen0, "nothing is written while a load is queued");
+        assert!(inst.engine.dirty, "and the edit is still owed");
     }
 }

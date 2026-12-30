@@ -21,6 +21,14 @@ far. Earlier work is summarised in the timeline below for context.
   CC 116 every few seconds is sent the pad colours of the track on MIDI IN channel 1
   (SysEx `F0 7D 4D 50`), whatever track the Move is showing.
 
+### Fixed
+
+- **Swapping an instrument, turning a knob or changing an effect is saved on its own.**
+  Only the sequencer's commands scheduled a save, so a new instrument followed by a
+  power-off came back as the old one. Tracks, MIDI FX, sends, the master chain and the
+  mixer now schedule it too, about two seconds after the change; notes and pad play do
+  not. A save also waits for a module that is still loading. ENGINE 0.111.0.
+
 ### Added
 
 - **Slow choice knobs** (`knob_detents` in a module's `chain_params`): how far a knob turns

@@ -1456,7 +1456,8 @@ rather than opening a blank template. Sets saved by older Movy versions load
 normally.
 
 The instruments on each track, their settings and the master chain are saved
-with the Set too.
+with the Set too, about two seconds after you change them — a new instrument or
+a turned knob is enough, nothing else has to be touched.
 
 ---
 

@@ -32,7 +32,15 @@ FEATURES=(
   "Touch strip bends the held KO FX|kofxBend"
   "Slow choice knobs a module asks for (Orchestra)|knob_detents"
 )
+# The same for what lives in the engine and the host: "name|file|grep pattern".
+SOURCES=(
+  "Instrument and knob changes are saved: engine|engine/crates/movy-dsp/src/lib.rs|fn chain_edited"
+)
 bad=0
+for s in "${SOURCES[@]}"; do
+  IFS='|' read -r name file pat <<<"$s"
+  grep -qs -- "$pat" "$DIR/$file" || { echo "⚠️  MISSING in $file: $name  (pattern: $pat)"; bad=1; }
+done
 for f in "${FEATURES[@]}"; do
   name="${f%%|*}"; pat="${f#*|}"
   grep -q -- "$pat" "$UI" || { echo "⚠️  MISSING in ui.js: $name  (pattern: $pat)"; bad=1; }
