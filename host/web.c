@@ -284,6 +284,10 @@ int web_parse_request(const char *buf, size_t len, web_req_t *r) {
 
 /* The PRESET page, with the Move's own page code and the module catalogue (both gzip). */
 #if defined(__has_include)
+#if __has_include("build/web_roll_js.h")
+#include "build/web_roll_js.h"
+#define HAVE_WEB_ROLL 1
+#endif
 #if __has_include("build/web_preset.h")
 #include "build/web_preset.h"
 #include "build/web_knobs_js.h"
@@ -405,6 +409,12 @@ static void dispatch(client_t *c, const web_req_t *r, const char *body, uint64_t
 #endif
         return;
     }
+#ifdef HAVE_WEB_ROLL
+    if (get && !strcmp(r->path, "/roll.js")) { /* the clip editor */
+        respond_with(c, 200, "text/javascript; charset=utf-8", "Content-Encoding: gzip\r\n", (const char *)WEB_ROLL_JS, WEB_ROLL_JS_LEN);
+        return;
+    }
+#endif
 #ifdef HAVE_WEB_KITS
     if (get && !strcmp(r->path, "/kits")) {
         respond(c, 200, "text/html; charset=utf-8", (const char *)WEB_KITS_HTML, WEB_KITS_HTML_LEN);

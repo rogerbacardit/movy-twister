@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
         "{\"id\":\"mmwj9\",\"name\":\"B\",\"created\":5,\"clips\":0,\"parent\":\"abc1\"}]}");
     put(root, "Sets/abc1/seq-state.json",
         "movy1\ngen 85\nbpm 12000\nswing 50\ntk 0 1 0\ntk 1 0 1\n"
-        "cl 0 1 16 4 0:24:36:29:0;96:24:37:60:4\ncp 0 1 1 1 0 100\ncl 1 0 8 0 \n");
+        "cl 0 1 16 4 0:24:36:29:0;96:24:37:60:4\ncp 0 1 1 1 0 100\ncl 1 0 8 0 \ncl 1 3 16 0 0:24:50:90:0\ncp 1 3 1 1 -12 100\ncp 1 3 1 1 5 100\n");
     put(root, "Sets/bad1/seq-state.json", "\x01garbage\n{{{ cl 0 0\n");
     put(root, "Sets/bad2/seq-state.json", "movy1\nbpm zz\ntk x\ncl 0 0 16 0 1:2:3\ncl 2 2 4 0 9:8:7:6:5;junk\n");
 
@@ -51,6 +51,8 @@ int main(int argc, char **argv) {
     CHECK(strstr(o, "{\"i\":1,\"active\":0,\"mute\":1}"));
     CHECK(strstr(o, "{\"track\":0,\"slot\":1,\"len\":16,\"loop\":4,\"notes\":[{\"tick\":0,\"gate\":24,\"pitch\":36,\"vel\":29,\"step\":0},{\"tick\":96,"));
     CHECK(strstr(o, "{\"track\":1,\"slot\":0,\"len\":8,\"loop\":0,\"notes\":[]}"));
+    /* the clip's transpose, only when it has one */
+    CHECK(strstr(o, "\"pitch\":50,\"vel\":90,\"step\":0}],\"tr\":-12}],\"chains\"") && !strstr(o, "\"tr\":0"));
 
     n = web_lib_set(root, "abc1", o, sizeof o);
     CHECK(strstr(o, "\"chains\":[{\"track\":0,\"module\":\"obxd\",\"preset\":4,\"presetName\":null,\"origin\":\"factory\",\"fx\":[\"branchage\"]}"));

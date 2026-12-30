@@ -341,6 +341,7 @@ int web_lib_set(const char *root, const char *id, char *out, size_t cap) {
     clips_b = (wb_t){ cbuf, csz, 0, 0 };
     cbuf[0] = '\0';
     int nclips = 0;
+    long ct = -1, cs = -1; /* the clip left open for its `cp` line */
 
     if (txt && strncmp(txt, "movy1", 5) == 0) {
         char *save = NULL;
@@ -355,18 +356,26 @@ int web_lib_set(const char *root, const char *id, char *out, size_t cap) {
             } else if (!strncmp(ln, "cl ", 3)) {
                 long t, s, l, ls; int n = 0;
                 if (sscanf(ln + 3, "%ld %ld %ld %ld%n", &t, &s, &l, &ls, &n) == 4) {
-                    if (nclips++) wb_s(&clips_b, ",");
+                    if (nclips++) wb_s(&clips_b, "},");
+                    ct = t; cs = s;
                     wb_s(&clips_b, "{\"track\":"); wb_i(&clips_b, t);
                     wb_s(&clips_b, ",\"slot\":");  wb_i(&clips_b, s);
                     wb_s(&clips_b, ",\"len\":");   wb_i(&clips_b, l);
                     wb_s(&clips_b, ",\"loop\":");  wb_i(&clips_b, ls);
                     wb_s(&clips_b, ",\"notes\":[");
                     parse_notes(&clips_b, ln + 3 + n);
-                    wb_s(&clips_b, "]}");
+                    wb_s(&clips_b, "]");
+                }
+            } else if (!strncmp(ln, "cp ", 3)) { /* transpose: what is heard = pitch + tr */
+                long t, s, nu, de, tr;
+                if (sscanf(ln + 3, "%ld %ld %ld %ld %ld", &t, &s, &nu, &de, &tr) == 5 && tr && t == ct && s == cs) {
+                    wb_s(&clips_b, ",\"tr\":"); wb_i(&clips_b, tr);
+                    ct = -1;
                 }
             }
         }
     }
+    if (nclips) wb_s(&clips_b, "}");
     free(txt);
 
     wb_s(&b, "{\"id\":");   wb_str(&b, id, strlen(id));

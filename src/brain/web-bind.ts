@@ -17,7 +17,7 @@ import { type WebCtx, webServiceTick } from './web-service.js';
 import type { KitsCtx } from './web-kits.js';
 import type { PadCtx } from './web-pad.js';
 import type { GenCtx } from './web-gen.js';
-import { makeCtx } from './web-make-bind.js';
+import { makeCtx, notesCtx } from './web-make-bind.js';
 import { devCtx, ownCtx } from './web-dev-bind.js';
 import { componentPort } from '../track/registry.js';
 import { moduleReadKey } from '../chain/config.js';
@@ -132,6 +132,7 @@ const ctx: WebCtx = {
     kits,
     pad,
     gen,
+    notes: notesCtx,
     make: makeCtx,
     dev: devCtx,
     own: ownCtx,

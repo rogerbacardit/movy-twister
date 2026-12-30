@@ -472,6 +472,44 @@ impl Engine {
         }
     }
 
+    /// `nadd`: a note in any slot, at an exact tick. The anchor is the step it
+    /// sounds nearest to, but never one past the clip's end: a note played just
+    /// ahead of the wrap must not grow the clip by a bar.
+    pub fn put_note(&mut self, track: usize, slot: usize, tick: u32, gate: u32, pitch: u8, vel: u8) {
+        if track >= NUM_TRACKS || slot >= CLIPS_PER_TRACK || tick >= crate::clip::MAX_STEPS as u32 * TICKS_PER_STEP {
+            return;
+        }
+        let c = &self.tracks[track].clips[slot];
+        let (num, den, end) = (c.scale_num, c.scale_den, c.loop_start_steps + c.length_steps);
+        let on = (tick / TICKS_PER_STEP) as u16;
+        let near = self.anchor_step(tick, num, den);
+        let limit = if on < end { end } else { (on / STEPS_PER_BAR as u16 + 1) * STEPS_PER_BAR as u16 };
+        let step = if near < limit { near } else { on };
+        self.tracks[track].clips[slot].put_note(step, tick, gate, pitch, vel);
+    }
+
+    /// `nrem`: the note at exactly this tick and pitch.
+    pub fn remove_note(&mut self, track: usize, slot: usize, tick: u32, pitch: u8) {
+        if track < NUM_TRACKS && slot < CLIPS_PER_TRACK {
+            self.tracks[track].clips[slot].notes.retain(|n| n.tick != tick || n.pitch != pitch);
+        }
+    }
+
+    /// `nlen`: any slot's length. A shorter one may leave the playhead past the
+    /// new end, where the wrap test never fires, so it is folded back in.
+    pub fn set_slot_length(&mut self, track: usize, slot: usize, steps: u16) {
+        if track >= NUM_TRACKS || slot >= CLIPS_PER_TRACK {
+            return;
+        }
+        let playing = self.playing;
+        let t = &mut self.tracks[track];
+        t.clips[slot].put_length(steps);
+        if playing && t.playing_slot == Some(slot) && t.fold_playhead() {
+            t.clips[slot].release_pass_flags();
+            t.cycle = t.cycle.wrapping_add(1);
+        }
+    }
+
     pub fn delete_range(&mut self, track: usize, s0: u16, s1: u16, lane: Option<u8>) {
         if track < NUM_TRACKS {
             self.tracks[track].active_mut().delete_range(s0, s1, lane);

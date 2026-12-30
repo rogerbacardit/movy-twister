@@ -88,13 +88,24 @@ Errors (strings): `bad op`, `unknown op`, `no such set`, `no such song`, `no suc
 `bad override field`, `bad steps override`, `song cannot move that way`, `no target liveset`, `unknown field`.
 Service-level: `editing on the Move`, `stop before deleting a song`, `set file unreadable`, `could not save ...`.
 
-## Clip ops (open Set only; no new Rust)
+## Clip ops (open Set only)
 
 `clipDel {set,track,slot}`, `clipCopy {set,track,from,to,replace?}`, `clipMove {set,track,from,to,replace?}`.
 Run by `web-clip.ts` with the engine's own session verbs (`clipdelat`, `clipcopy`+`clippaste`); `set` must be the
 open Set (`snapshot.open`), else `open this Set on the Move to edit its clips`. Errors: `track out of range`,
 `slot out of range`, `no clip there`, `slot occupied` (unless `replace:true`), `same slot`,
 `stop before editing clips` (delete / move while playing). Note: they overwrite the engine's clip clipboard and select the pasted slot.
+
+`clipNotes {set,track,slot,edits?,len?,g?}` (`web-notes.ts`) edits the notes of any clip: `edits` = up to 256 of
+`['a',tick,gate,pitch,vel]` (put a note) and `['d',tick,pitch]` (take one away), applied in order; `len` = the clip's
+length in steps (1-256), applied first; `g` = `[a-z0-9]{1,16}`, the gesture: ops that share it make one undo step on
+the Move. One of `edits` / `len` is needed. 24 ticks = one step. Tick and pitch are as STORED: `/api/set/<id>` gives a
+clip's transpose as `tr` (absent when 0), and what is heard is `pitch + tr`. An op is at most 4095 bytes, so a page
+sends about 100 edits at a time. Allowed while playing: the engine verbs behind it (`nadd`, `nrem`, `nlen`) neither
+select nor launch the clip. An empty slot becomes a clip with its first note or length. Errors: `bad edits`, `bad edit`,
+`steps out of range`, `no clip there` (only removals, empty slot), and those above. The page is `host/web/roll.mjs`,
+bundled as `/roll.js`; the engine's file lags about 2 s, so a client keeps its own copy meanwhile.
+
 Still needing Rust: change module/preset on a track, "save as USER preset".
 
 ## Pendiente: scheduler (NOT implemented)

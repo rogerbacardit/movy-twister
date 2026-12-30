@@ -34,9 +34,12 @@ FEATURES=(
   "Captured chords on screen (ChordGen)|clip_notes_param"
   "Web SONG page renames Sets|setRename"
   "Web SONG page: automatic song from column 1|bad init"
+  "Web SONG page: clip editor|clipNotes"
 )
 # The same for what lives in the engine and the host: "name|file|grep pattern".
 SOURCES=(
+  "Clip editor: page|host/web/index.html|function editClip"
+  "Clip editor: engine|engine/crates/seq-core/src/command.rs|\"nadd\" =>"
   "Instrument and knob changes are saved: engine|engine/crates/movy-dsp/src/lib.rs|fn chain_edited"
 )
 bad=0

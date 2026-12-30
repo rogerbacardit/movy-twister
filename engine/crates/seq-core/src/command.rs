@@ -71,6 +71,8 @@ fn clears_capture(verb: &str) -> bool {
         // clip shape and clip-level edits
         | "clen" | "cscl" | "ctr" | "cq" | "dbl" | "loop" | "ltog"
         | "cpy" | "cpyclr" | "pst"
+        // the web manager's clip editor
+        | "nadd" | "nrem" | "nlen"
         // whole-clip and session gestures
         | "clipcopy" | "clipdel" | "clipdelat" | "clipdup" | "clippaste"
         | "clipsel" | "launch" | "stoptrk" | "song" | "songadd" | "scene"
@@ -110,6 +112,8 @@ pub fn is_undoable_edit(verb: &str) -> bool {
         | "eprob" | "econd" | "einv"
         // clip shape and clip-level edits
         | "clen" | "cscl" | "ctr" | "cq" | "dbl" | "loop" | "ltog" | "pst"
+        // the web manager's clip editor
+        | "nadd" | "nrem" | "nlen"
         // whole-clip gestures
         | "clipdel" | "clipdelat" | "clipdup" | "clippaste"
         // automation edits
@@ -553,6 +557,36 @@ fn apply_op(engine: &mut Engine, op: &str, out: &mut Vec<OutEvent>) {
                 }
             }
         }
+        // Notes of ANY clip, by exact place: the web manager's clip editor.
+        // Unlike the step verbs these neither select the clip nor launch it,
+        // so a clip can be edited while another one of the track plays. Tick
+        // and pitch are as stored (before the clip's transpose).
+        // nadd <t> <slot> <tick> <gate> <pitch> <vel>; nrem <t> <slot> <tick>
+        // <pitch>; nlen <t> <slot> <steps> (creates the clip when empty).
+        "nadd" => {
+            if let (Some(t), Some(s), Some(tick), Some(g), Some(p), Some(v)) =
+                (next(), next(), next(), next(), next(), next())
+            {
+                if t >= 0 && s >= 0 && tick >= 0 && (0..128).contains(&p) {
+                    engine.put_note(t as usize, s as usize, tick.min(u32::MAX as i64) as u32,
+                        g.clamp(1, u32::MAX as i64) as u32, p as u8, v.clamp(1, 127) as u8);
+                }
+            }
+        }
+        "nrem" => {
+            if let (Some(t), Some(s), Some(tick), Some(p)) = (next(), next(), next(), next()) {
+                if t >= 0 && s >= 0 && tick >= 0 && (0..128).contains(&p) {
+                    engine.remove_note(t as usize, s as usize, tick.min(u32::MAX as i64) as u32, p as u8);
+                }
+            }
+        }
+        "nlen" => {
+            if let (Some(t), Some(s), Some(n)) = (next(), next(), next()) {
+                if t >= 0 && s >= 0 {
+                    engine.set_slot_length(t as usize, s as usize, n.clamp(1, 65535) as u16);
+                }
+            }
+        }
         // loop <track> <startStep> <lenSteps> — set the loop window.
         "loop" => {
             if let (Some(t), Some(s), Some(l)) = (next(), next(), next()) {
@@ -713,6 +747,65 @@ mod tests {
 
     fn engine() -> Engine {
         Engine::new(44100, 12000)
+    }
+
+    fn notes_of(e: &Engine, t: usize, s: usize) -> Vec<(u32, u32, u8, u8, u16)> {
+        let mut v: Vec<_> = e.tracks[t].clips[s].notes.iter()
+            .map(|n| (n.tick, n.gate, n.pitch, n.vel, n.step)).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn note_verbs_edit_a_clip_without_selecting_or_launching_it() {
+        let mut e = engine();
+        let mut out = Vec::new();
+        apply_batch(&mut e, "tog 0 0 60 100", &mut out);
+        e.play();
+        let (active, playing) = (e.tracks[0].active_clip, e.tracks[0].playing_slot);
+        apply_batch(&mut e, "nadd 0 5 30 40 64 90;nadd 0 5 96 24 67 80", &mut out);
+        assert_eq!(notes_of(&e, 0, 5), vec![(30, 40, 64, 90, 1), (96, 24, 67, 80, 4)]);
+        assert_eq!(e.tracks[0].clips[5].length_steps, 16);
+        assert_eq!((e.tracks[0].active_clip, e.tracks[0].playing_slot), (active, playing));
+        assert_eq!(e.tracks[0].queued_slot, None, "an edit from the web must launch nothing");
+        apply_batch(&mut e, "nrem 0 5 30 64;nrem 0 5 97 67", &mut out);
+        assert_eq!(notes_of(&e, 0, 5), vec![(96, 24, 67, 80, 4)], "only the exact note goes");
+        assert!(e.dirty);
+    }
+
+    #[test]
+    fn a_put_note_ends_where_the_next_of_its_pitch_starts() {
+        let mut e = engine();
+        let mut out = Vec::new();
+        apply_batch(&mut e, "nadd 0 0 0 200 60 100;nadd 0 0 96 200 60 100;nadd 0 0 48 200 60 90;nadd 0 0 48 24 62 90", &mut out);
+        assert_eq!(notes_of(&e, 0, 0), vec![(0, 48, 60, 100, 0), (48, 24, 62, 90, 2), (48, 48, 60, 90, 2), (96, 200, 60, 100, 4)]);
+        apply_batch(&mut e, "nadd 0 0 48 12 60 33", &mut out);
+        assert_eq!(notes_of(&e, 0, 0)[2], (48, 24, 62, 90, 2));
+        assert_eq!(notes_of(&e, 0, 0)[1], (48, 12, 60, 33, 2), "the same place is replaced, not doubled");
+        apply_batch(&mut e, "nadd 0 0 360 999 70 100", &mut out);
+        assert_eq!(notes_of(&e, 0, 0).last().unwrap().1, 24, "and never past the clip's end");
+    }
+
+    #[test]
+    fn a_put_note_just_before_the_end_does_not_grow_the_clip() {
+        let mut e = engine();
+        let mut out = Vec::new();
+        apply_batch(&mut e, "nadd 0 0 0 24 60 100;nadd 0 0 383 24 60 100", &mut out);
+        assert_eq!(e.tracks[0].clips[0].length_steps, 16);
+        assert_eq!(notes_of(&e, 0, 0)[1], (383, 1, 60, 100, 15));
+        apply_batch(&mut e, "nadd 0 0 384 24 60 100", &mut out);
+        assert_eq!(e.tracks[0].clips[0].length_steps, 32, "a note in the next bar does");
+    }
+
+    #[test]
+    fn nlen_sets_a_slots_length_and_creates_it() {
+        let mut e = engine();
+        let mut out = Vec::new();
+        apply_batch(&mut e, "nlen 3 7 32;nlen 3 8 9999", &mut out);
+        assert_eq!((e.tracks[3].clips[7].length_steps, e.tracks[3].clips[8].length_steps), (32, 256));
+        assert_eq!(e.tracks[3].active_clip, 0);
+        apply_batch(&mut e, "nadd 16 0 0 24 60 1;nadd 0 99 0 24 60 1;nadd 0 0 -4 24 60 1;nadd 0 0 999999 24 60 1;nrem 99 0 0 0;nlen 99 0 4;nadd 0 0", &mut out);
+        assert!(notes_of(&e, 0, 0).is_empty(), "nonsense changes nothing");
     }
 
     #[test]

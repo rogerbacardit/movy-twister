@@ -94,7 +94,7 @@ h1.tc{color:var(--sc)}
 .pr .lb b{color:var(--tc);width:11px;font-size:9px}
 .pr .lb small{color:#666;font:500 7px ui-monospace,Menlo,monospace}
 .pr.em .lb{opacity:.35}.pr.em .c{opacity:.45}
-.pr .c{height:15px;border-radius:2px;position:relative;background:#1b1b1e}
+.pr .c{cursor:pointer;height:15px;border-radius:2px;position:relative;background:#1b1b1e}
 .pr .c.f{background:var(--tc)}
 .pr .c.f:hover{outline:1px solid #fff;z-index:2}
 .pr .c.dov{outline:2px dashed #fff;z-index:3}
@@ -508,7 +508,7 @@ async function loadSet(id,force){
   loadingSet[id]=true;
   try{
     var r=await api('/api/set/'+encodeURIComponent(id));
-    if(r.ok){var d=await r.json(),i=libIndex(id);d.bpm=(d.bpm||0)/100;d.n=i>=0?libSets()[i].clips:0;S.sets[id]=dropGone(id,d);render()}
+    if(r.ok){var d=await r.json(),i=libIndex(id);d.bpm=(d.bpm||0)/100;d.n=i>=0?libSets()[i].clips:0;S.sets[id]=asNow(id,d);render()}
   }catch(e){}
   delete loadingSet[id];
 }
@@ -745,9 +745,45 @@ function dropGone(id,d){
   if(d)d.clips=d.clips.filter(function(k){return !gone.some(function(g){return g.id===id&&g.r===k.track&&g.t===k.slot})});
   return d;
 }
-function clipGone(id,r,t){
-  gone.push({id:id,r:r,t:t,until:Date.now()+4500});
-  var d=S.sets[id];if(d){d=Object.assign({},d);delete d._f;S.sets[id]=dropGone(id,d);render()}
+/* Likewise a clip just edited in the big editor: until its file is written, what the editor left is the truth. */
+var fresh=[];
+function putFresh(id,d){
+  fresh=fresh.filter(function(f){return Date.now()<f.until});
+  if(d)fresh.forEach(function(f){if(f.id===id)d.clips=d.clips.filter(function(k){return k.track!==f.k.track||k.slot!==f.k.slot}).concat([f.k])});
+  return d;
+}
+/* A Set as read from its file -> as it is: pitches as heard (`tr` = the clip's transpose), and the last seconds' edits. */
+function asNow(id,d){
+  (d.clips||[]).forEach(function(k){if(k.tr)k.notes.forEach(function(n){n.pitch+=k.tr})});
+  return dropGone(id,putFresh(id,d));
+}
+function slotForget(l,id,r,t){return l.filter(function(x){return x.id!==id||(x.k?x.k.track:x.r)!==r||(x.k?x.k.slot:x.t)!==t})}
+function redoSet(id,f){var d=S.sets[id];if(d){d=Object.assign({},d);delete d._f;S.sets[id]=f(id,d);render()}}
+function clipFresh(id,k){gone=slotForget(gone,id,k.track,k.slot);fresh=slotForget(fresh,id,k.track,k.slot);fresh.push({id:id,k:k,until:Date.now()+5000});redoSet(id,putFresh)}
+function clipGone(id,r,t){fresh=slotForget(fresh,id,r,t);gone.push({id:id,r:r,t:t,until:Date.now()+4500});redoSet(id,dropGone)}
+/* ---- the big clip editor: host/web/roll.mjs, served as /roll.js. An empty slot opens it too: its first note makes the clip. ---- */
+function editClip(r,t){
+  var id=S.sel.set,c=id&&S.sets[id];if(!c)return;
+  if(!window.ROLL){toast('The editor is still loading, try again',true);return}
+  tipClose(true);
+  var b=setOf(id),nm=b&&b.sceneNames[t],ch=chainOf(id,r),mi=ch&&ch.module?modInfo(ch.module):null,at={set:id,track:r};
+  function song(){if(S.snap&&S.snap.play){toast('The Brain is playing the song: press Stop on the Move first',true);return true}}
+  ROLL.open({
+    title:'T'+(r+1)+' · S'+(t+1)+(nm?' '+nm:''),name:(mi?mi.n+' · ':'')+(setName(id)||''),color:GC[r],drum:!!mi&&mi.t==='DRUM',clip:clipOf(r,t),
+    canEdit:function(){return !!S.snap&&S.snap.open===id},why:'View only: open this Set on the Move to edit its clips',
+    toast:function(m){toast(m,true)},blocked:function(){return $('cfm').classList.contains('open')},
+    send:function(edits,len,g){var a=Object.assign({slot:t,edits:edits,g:g},at);if(len!==undefined)a.len=len;return op('clipNotes',a)},
+    load:function(){return api('/api/set/'+encodeURIComponent(id)).then(function(x){return x.ok?x.json():null}).then(function(d){
+      if(!d)return undefined;
+      return asNow(id,d).clips.filter(function(k){return k.track===r&&k.slot===t})[0]||null;
+    }).catch(function(){return undefined})},
+    play:function(){if(!song())op('clipLaunch',Object.assign({slot:t},at))},stop:function(){if(!song())op('trackStop',at)},
+    del:function(){if(!clipOf(r,t)){toast('There is no clip here yet',true);return}ROLL.close();clipEdit('clipDel',r,t)},
+    onClose:function(k,changed){
+      if(changed){clipFresh(id,Object.assign({track:r,slot:t},k));setTimeout(function(){loadSet(id,true)},5500)}
+      setTimeout(function(){var e=document.querySelector('#grid .c[data-r="'+r+'"][data-t="'+t+'"]');if(e&&e.tabIndex>=0&&!$('cfm').classList.contains('open'))e.focus({preventScroll:true})},60);
+    }
+  });
 }
 function clipEdit(name,r,t,to){
   var id=S.sel.set;
@@ -769,7 +805,7 @@ function clipDragOut(e,r,t){
   dt.effectAllowed='copy';dt.setData('text/plain','Track '+(r+1)+' clip');
   try{
     var fn=((setName(id)||id)+'_T'+(r+1)+'_S'+(t+1)).replace(/[^A-Za-z0-9_-]+/g,'_')+'.mid',
-        bytes=clipToMidi({n:k.notes.map(function(n){return {t:n.tick,g:n.gate,p:n.pitch,v:n.vel||100}}),len:k.len*TPS,m:mi?mi.n:'Track '+(r+1),bpm:c.bpm,ch:mi&&mi.t==='DRUM'?9:0}),
+        bytes=clipToMidi({n:k.notes.map(function(n){return {t:n.tick,g:n.gate,p:Math.max(0,Math.min(127,n.pitch)),v:n.vel||100}}),len:k.len*TPS,m:mi?mi.n:'Track '+(r+1),bpm:c.bpm,ch:mi&&mi.t==='DRUM'?9:0}),
         url=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'}));
     dt.setData('DownloadURL','audio/midi:'+fn+':'+url);dt.setData('text/uri-list',url);
     setTimeout(function(){URL.revokeObjectURL(url)},120000);
@@ -820,10 +856,10 @@ function renderGrid(){
     var lb=el('div','lb');lb.appendChild(el('b',null,r+1));var gch=c&&chainOf(id,r);lb.appendChild(el('small',null,gch&&gch.module?modInfo(gch.module).a:cnt?cnt+' CL':'—'));lb.title='Track '+(r+1)+(gch&&gch.module?' · '+modInfo(gch.module).n:'')+' · '+plu(cnt,'clip');row.appendChild(lb);
     for(t=0;t<SCENES;t++){
       var k=per[r][t],cell=el('div','c'+(k?' f':''));
-      cell.dataset.r=r;cell.dataset.t=t;
+      cell.dataset.r=r;cell.dataset.t=t;if(!k)cell.title='Empty: click to write a clip here';
       if(k){
-        cell.tabIndex=0;cell.setAttribute('role','button');cell.draggable=true;cell.title='Drag out of the page to save as .mid · drag to another slot of the track to move (Alt = copy) · Delete removes';
-        cell.setAttribute('aria-label','Track '+(r+1)+', scene '+(t+1)+(names[t]?' '+names[t]:'')+', MIDI clip, '+k.notes.length+' notes. Enter shows the preview');
+        cell.tabIndex=0;cell.setAttribute('role','button');cell.draggable=true;cell.title='Click to edit its notes · drag out of the page to save as .mid · drag to another slot of the track to move (Alt = copy) · Delete removes';
+        cell.setAttribute('aria-label','Track '+(r+1)+', scene '+(t+1)+(names[t]?' '+names[t]:'')+', MIDI clip, '+k.notes.length+' notes. Enter opens the editor');
       }
       row.appendChild(cell);
     }
@@ -911,8 +947,9 @@ function tipClose(now){
   g.addEventListener('mouseout',function(e){var c=e.target.closest('.c.f');if(c&&!c.contains(e.relatedTarget))tipClose()});
   g.addEventListener('keydown',function(e){
     var c=e.target.closest&&e.target.closest('.c.f');if(!c)return;
-    if(e.key==='Enter'){e.preventDefault();tipCell===c?tipClose(true):tipOpen(c)}else if(e.key==='Escape')tipClose(true);
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();editClip(+c.dataset.r,+c.dataset.t)}else if(e.key==='Escape')tipClose(true);
   });
+  g.addEventListener('click',function(e){var c=e.target.closest('.c');if(c&&c.dataset.r!==undefined)editClip(+c.dataset.r,+c.dataset.t)});
   g.addEventListener('focusout',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(c&&!c.contains(e.relatedTarget))tipClose()});
   g.addEventListener('dragstart',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(!c)return;clipDragOut(e,+c.dataset.r,+c.dataset.t);dragClip={r:+c.dataset.r,t:+c.dataset.t};e.dataTransfer.effectAllowed='copyMove';tipClose(true)});
   g.addEventListener('dragend',function(){dragClip=null;var o=g.querySelector('.c.dov');if(o)o.classList.remove('dov')});
@@ -1748,4 +1785,4 @@ function secPanel(c,i){
 var saved=stored('pin');
 if(/^\d{4}$/.test(saved))tryPin(saved);else showPin('');
 })();
-</script></body></html>
+</script><script src="/roll.js" defer></script></body></html>

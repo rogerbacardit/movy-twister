@@ -4,15 +4,15 @@
  *
  *   node build/browser.mjs && node browser-test/web-song-page.mjs [screenshot folder]
  *
- * BROWSER = its binary (default: Brave). It gets a throwaway profile. */
+ * The browser is web-page-kit.mjs. */
 import http from 'node:http';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { openBrowser } from './web-page-kit.mjs';
 
-const BROWSER = process.env.BROWSER || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const PAGE = new URL('../host/web/index.html', import.meta.url);
+const ROLL = execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/gen-web-js.mjs', import.meta.url)), '-', 'roll']);
 const shots = process.argv[2];
 const M = await import('../dist/esm/brain/model.js');
 const S = await import('../dist/esm/brain/web-service.js');
@@ -54,42 +54,18 @@ const server = http.createServer((q, r) => {
     if (q.url.startsWith('/api/set/')) return json({ bpm: 12000, clips: sets.find((s) => s.id === q.url.slice(9))?.data ?? [], chains: [] });
     if (q.url === '/api/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write(':\n\n'); streams.push(r); return; }
     if (q.url === '/api/op') { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { ops.push(b); log.push(JSON.parse(b)); r.statusCode = 202; json({ ok: true }); }); return; }
+    if (q.url === '/roll.js') { r.setHeader('Content-Type', 'text/javascript'); return r.end(ROLL); }
     r.statusCode = 404; r.end();
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 
-/* ---- the browser ---- */
-const profile = mkdtempSync(join(tmpdir(), 'movy-web-'));
-const br = spawn(BROWSER, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=0', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-process.on('exit', () => br.kill());
-const wsUrl = await new Promise((res, rej) => { let b = ''; br.stderr.on('data', (d) => { b += d; const m = /ws:\/\/\S+/.exec(b); if (m) res(m[0]); }); setTimeout(() => rej(new Error('no browser')), 20000).unref(); });
-const port = new URL(wsUrl).port;
-const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
-const ws = new WebSocket(tab.webSocketDebuggerUrl);
-await new Promise((r) => { ws.onopen = r; });
-let n = 0; const wait = new Map(), errors = [];
-ws.onmessage = (m) => { const o = JSON.parse(m.data); if (o.id) { wait.get(o.id)?.(o.result ?? o); wait.delete(o.id); } else if (o.method === 'Runtime.exceptionThrown') errors.push(o.params.exceptionDetails.exception?.description ?? o.params.exceptionDetails.text); };
-const cdp = (method, params = {}) => new Promise((r) => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
-const ev = async (e) => { const r = await cdp('Runtime.evaluate', { expression: e, returnByValue: true }); if (r.exceptionDetails) throw new Error(e + ': ' + r.exceptionDetails.exception?.description); return r.result?.value; };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let fails = 0;
-const eq = (label, a, b) => { const g = JSON.stringify(a) === JSON.stringify(b); if (!g) fails++; console.log(`  ${g ? '✓' : '✗'} ${label}` + (g ? '' : `\n      got  ${JSON.stringify(a)}\n      want ${JSON.stringify(b)}`)); };
-const until = async (label, e, want) => { let v; for (let i = 0; i < 60; i++) { v = await ev(e); if (JSON.stringify(v) === JSON.stringify(want)) break; await sleep(50); } eq(label, v, want); };
-const click = async (sel, count = 1) => {
-    const p = await ev(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
-    for (let c = 1; c <= count; c++) { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: c }); await sleep(60); }
-};
-const key = async (k) => { const code = { Enter: 13, Escape: 27 }[k]; for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code }); };
-const shot = async (name) => { if (shots) writeFileSync(join(shots, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+const { cdp, ev, eq, until, click, key, shot, at, sleep, errors, score, go, close } = await openBrowser(shots);
 
 const title = `document.querySelector('#songh').firstChild?.textContent`, pill = `document.querySelector('.cpill')?.textContent`;
 const secs = `[...document.querySelectorAll('#tl .tseg')].map(d=>d.getAttribute('aria-label').replace(/ ·.*/,''))`;
 const row = (id) => `#lib .row[data-id="${id}"]`;
 try {
-    await cdp('Runtime.enable'); await cdp('Page.enable');
-    await cdp('Emulation.setDeviceMetricsOverride', { width: 1366, height: 1024, deviceScaleFactor: 1, mobile: false });
-    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('pin','1234')` });
-    await cdp('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+    await go(`http://127.0.0.1:${server.address().port}/`);
 
     console.log('\nautomatic song:');
     await until('the open Set, with no song, shows column 1', pill, 'AUTOMATIC SONG · COLUMN 1');
@@ -133,7 +109,6 @@ try {
     console.log('\ndelete a clip:');
     const cell = (t, sl) => `#grid .c.f[data-r="${t}"][data-t="${sl}"]`, there = (t, sl) => `!!document.querySelector(${JSON.stringify(cell(t, sl))})`;
     const tip = `document.querySelector('#tip').style.display`, dialog = `document.querySelector('#cfm').classList.contains('open')`;
-    const at = (sel) => ev(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
     const hover = async (sel) => { const [x, y] = await at(sel); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); await sleep(80); };
     const news = async () => { open.songs[0].bpm = 100 + (open.songs[0].bpm + 1) % 50; await sleep(400); };          // any change on the Move
     await click(row('u1')); await sleep(300);
@@ -157,10 +132,11 @@ try {
     playing = false; await sleep(400);
     await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
     const tap = async (sel) => { const [x, y] = await at(sel); await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(400); };
-    await tap(cell(2, 0)); eq('a finger opens the preview', await ev(tip), 'block');
-    await tap('#tipx'); eq('and reaches the bin', await ev(dialog), true);
+    await tap(cell(2, 0)); eq('a finger opens the editor, not the preview', [await ev(`!!document.querySelector('#roll')`), await ev(tip)], [true, 'none']);
+    await tap('#roll [data-k=del]'); eq('and its DELETE CLIP asks', [await ev(`!!document.querySelector('#roll')`), await ev(dialog)], [false, true]);
     await tap('#cfYes'); await until('the clip goes', there(2, 0), false);
     eq('no script errors', errors, []);
-} finally { ws.close(); br.kill(); server.closeAllConnections(); server.close(); await sleep(500); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+} finally { server.closeAllConnections(); server.close(); await close(); }
+const fails = score.fails;
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

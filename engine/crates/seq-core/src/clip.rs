@@ -682,6 +682,36 @@ impl Clip {
         self.notes.push(Note { tick, gate, pitch, vel, step, suppress: false, fired: false });
     }
 
+    /// Put one note exactly where it is told, by the rule every length edit
+    /// follows: a note ends where the next one of its pitch starts, and at the
+    /// clip's end. One already at that tick and pitch is replaced.
+    pub fn put_note(&mut self, step: u16, tick: u32, gate: u32, pitch: u8, vel: u8) {
+        if step >= MAX_STEPS || tick >= MAX_STEPS as u32 * TICKS_PER_STEP {
+            return;
+        }
+        self.notes.retain(|n| n.pitch != pitch || n.tick != tick);
+        if self.notes.len() >= MAX_NOTES {
+            return;
+        }
+        self.extend_to_step(step);
+        let mut end = (self.loop_start_steps + self.length_steps) as u32 * TICKS_PER_STEP;
+        for o in self.notes.iter_mut().filter(|o| o.pitch == pitch) {
+            if o.tick > tick {
+                end = end.min(o.tick);
+            } else if o.tick + o.gate > tick {
+                o.gate = tick - o.tick;
+            }
+        }
+        let gate = gate.clamp(1, end.saturating_sub(tick).max(1));
+        self.notes.push(Note { tick, gate, pitch, vel, step, suppress: false, fired: false });
+    }
+
+    /// `set_clip_length` for a slot that may still be empty: it is created.
+    pub fn put_length(&mut self, steps: u16) {
+        self.ensure_exists();
+        self.set_clip_length(steps);
+    }
+
     /// Add `pitch` to every step in [s0, s1] that doesn't already have it
     /// (Loop Mode "add a note to every step in a bar"). Returns added count.
     pub fn add_pitch_range(&mut self, s0: u16, s1: u16, pitch: u8, vel: u8, inherit: bool) -> usize {

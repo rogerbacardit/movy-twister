@@ -4,6 +4,7 @@
 #   host/web/kits.html  -> host/build/web_kits.h  (WEB_KITS_HTML)
 #   host/web/preset.html -> host/build/web_preset.h (WEB_PRESET_HTML), and gzip:
 #   host/web/knobs.mjs  -> host/build/web_knobs_js.h   (WEB_KNOBS_JS, bundled by gen-web-js.mjs)
+#   host/web/roll.mjs   -> host/build/web_roll_js.h    (WEB_ROLL_JS, the clip editor, same bundler)
 #   host/web/catalog.js -> host/build/web_catalog_js.h (WEB_CATALOG_JS, made by gen-web-catalog.py)
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,6 +26,9 @@ carray "$DIR/host/web/kits.html" WEB_KITS_HTML "$B/web_kits.h" kits.html
 node "$DIR/scripts/gen-web-js.mjs" "$B/knobs.js"
 gzip -9 -n -c "$B/knobs.js" > "$B/knobs.js.gz"
 carray "$B/knobs.js.gz" WEB_KNOBS_JS "$B/web_knobs_js.h" knobs.mjs
+node "$DIR/scripts/gen-web-js.mjs" "$B/roll.js" roll
+gzip -9 -n -c "$B/roll.js" > "$B/roll.js.gz"
+carray "$B/roll.js.gz" WEB_ROLL_JS "$B/web_roll_js.h" roll.mjs
 gzip -9 -n -c "$DIR/host/web/catalog.js" > "$B/catalog.js.gz"
 carray "$B/catalog.js.gz" WEB_CATALOG_JS "$B/web_catalog_js.h" catalog.js
 carray "$DIR/host/web/preset.html" WEB_PRESET_HTML "$B/web_preset.h" preset.html

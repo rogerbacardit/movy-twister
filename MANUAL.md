@@ -1903,9 +1903,29 @@ To rename a Set, click **✎** beside its large title, or double-click it in the
 (the first click also opens it). **Enter** keeps the name, **Esc** leaves it as it was.
 Accents are dropped: the Move's screen cannot draw them.
 
-To delete a clip, point at it in **CLIPS** (tap it on an iPad) and click the bin in its
-preview, or select it and press **Delete**. It works on the Set that is open on the Move;
-with the Brain on, press Stop first.
+**Editing a clip's notes.** Click a clip in **CLIPS**: it opens large, with time across and
+pitch up the side. An empty slot opens too, and its first note makes the clip. Every change
+reaches the Move at once, also while it plays, and one Undo on the Move takes back one gesture.
+The Set must be the one open on the Move; any other is view only.
+
+| To… | Do this |
+|---|---|
+| Write a note | Click an empty place. Keep the button down and drag right to make it longer |
+| Move notes | Drag one; the selected ones go with it. Arrows nudge them, **Shift + ↑ / ↓** by an octave |
+| Change the length | Drag the note's right edge |
+| Delete | Double-click the note, or select and press **Delete** / **DELETE NOTES** |
+| Select several | **SELECT** (or **B**) and drag, or **Shift + drag**; **Cmd + A** takes all |
+| Velocity | Drag the stems at the bottom; with several selected they move together |
+| Snap | **GRID**: 1/4 to 1/32, triplets, or **OFF**. A moved note keeps the timing it was played with |
+| Clip length | **LENGTH − / +**, a bar at a time (under a bar it halves). Notes past the end are kept |
+| Undo / redo | **Cmd + Z** / **Shift + Cmd + Z** |
+| Zoom, scroll | **ZOOM**, pinch or Cmd + wheel; wheel or two fingers, or drag the keys and the bar numbers |
+
+**PLAY** launches the clip and **STOP** stops its track. **Esc** or **CLOSE** goes back.
+
+To delete a whole clip, click the bin in the preview that appears when you point at it, select it
+and press **Delete**, or use **DELETE CLIP** in the editor (the way on an iPad). It works on the
+Set that is open on the Move; with the Brain on, press Stop first.
 
 A Set that has no song yet shows an **AUTOMATIC SONG**: one section with the clips of
 column 1 (or of the first column that has any), at least 4 bars long. Nothing is saved

@@ -4,6 +4,7 @@
  * web-service.ts reaches them. */
 
 import { CLIP_OPS, clipOp } from './web-clip.js';
+import { NOTE_OPS, type NotesCtx, noteOp } from './web-notes.js';
 import { KIT_OPS, type KitsCtx, kitOp, kitsReset, kitsSnap, kitsTick } from './web-kits.js';
 import { PAD_OPS, type PadCtx, padOp, padReset, padSnap, padTick } from './web-pad.js';
 import { GEN_OPS, type GenCtx, genOp, genReset, genSnap, genTick } from './web-gen.js';
@@ -17,6 +18,7 @@ export interface PartsCtx {
     playing(): boolean;
     clipExists?(track: number, slot: number): boolean;     // open Set's session: slot holds a clip
     seq?(cmd: string): void;                               // engine command (clip ops)
+    notes?: NotesCtx;                                      // the page's clip editor
     kits?: KitsCtx;                                        // DR32 kits into T1 (the /kits page)
     pad?: PadCtx;                                          // DR32's pad parameters (the /kits panel)
     gen?: GenCtx;                                          // RithmGen's controls (the /kits panel)
@@ -30,6 +32,7 @@ export function partsReset(): void { kitsReset(); padReset(); genReset(); makeRe
 /** Run one op of these parts: an error text, null when it went well, undefined when it is not theirs. */
 export function partOp(ctx: PartsCtx, op: any): string | null | undefined {
     if (CLIP_OPS.includes(op.op)) return ctx.seq && ctx.clipExists ? clipOp({ ...ctx, seq: ctx.seq, clipExists: ctx.clipExists }, op) : 'unknown op';
+    if (NOTE_OPS.includes(op.op)) return ctx.notes ? noteOp(ctx.notes, op) : 'unknown op';
     if (KIT_OPS.includes(op.op)) {
         const err = ctx.kits ? kitOp(ctx.kits, op) : 'unknown op';
         if (err === null && op.op === 'kitLoad') ownForget(op.track ?? 0, 'synth');

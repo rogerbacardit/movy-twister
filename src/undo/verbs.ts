@@ -16,6 +16,8 @@ export const UNDOABLE_VERBS: string[] = [
     // clip shape and clip-level edits
     'clen', 'cscl', 'ctr', 'cq', 'dbl', 'loop', 'ltog',
     'pst',
+    // the web manager's clip editor
+    'nadd', 'nrem', 'nlen',
     // whole-clip gestures
     'clipdel', 'clipdelat', 'clipdup', 'clippaste',
     // automation edits

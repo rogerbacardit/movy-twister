@@ -10,12 +10,13 @@ import { componentPort } from '../track/registry.js';
 import { moduleReadKey } from '../chain/config.js';
 import { swapModule } from '../browser/swap-module.js';
 import { extBaseForget } from '../midi/ext-param.js';
-import { undoableEdit } from '../undo/edit.js';
+import { beginGesture, undoableEdit } from '../undo/edit.js';
 import { beginEdit, endEdit, CLOSE } from '../undo/group.js';
 import { recordPresetState } from '../undo/record.js';
 import { clipTarget } from '../undo/label.js';
 import { isMuted, isSoloed, toggleMute, toggleSolo } from '../mixer/track-mutes.js';
 import type { MakeCtx } from './web-make.js';
+import type { NotesCtx } from './web-notes.js';
 
 const MODULES = '/data/UserData/schwung/modules/';
 const DIR: { [at: string]: string } = { synth: 'sound_generators/', midi_fx1: 'midi_fx/', fx1: 'audio_fx/', fx2: 'audio_fx/' };
@@ -43,5 +44,13 @@ export const makeCtx: MakeCtx = {
         extBaseForget({ track: t, componentKey: at });
         seqToast(('T' + (t + 1) + ' ' + name).slice(0, 26));
         appState.dirty = true;
+    },
+};
+
+export const notesCtx: NotesCtx = {
+    openId: makeCtx.openId, clipExists: makeCtx.clipExists,
+    gesture: (key, t, s, cmds) => {
+        beginGesture(key, 'EDIT CLIP', clipTarget(t, s));
+        for (const c of cmds) seqCmd(c);
     },
 };

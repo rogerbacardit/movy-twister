@@ -26,6 +26,10 @@ far. Earlier work is summarised in the timeline below for context.
   song with the clips of column 1; the first change saves it.
 - **Delete a clip from the web manager's SONG page**: the bin in the clip's preview works
   (it was drawn but disabled), and the Delete key no longer loses its clip.
+- **Edit a clip's notes in the web manager.** A click on a clip in SONG opens it large, as a
+  piano roll: write, move, lengthen and delete notes, their velocity, the clip's length, with
+  undo. An empty slot opens too, and its first note makes the clip. It works while the music
+  plays, with mouse, finger or keys, and a recorded clip keeps its timing. ENGINE 0.112.0.
 
 ### Fixed
 
