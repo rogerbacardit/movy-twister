@@ -248,4 +248,77 @@ _log('\nlogic: enum and boolean cells take a lane in both grid modes (D14)');
     env.setParams(MOCK_SYNTHS.test16);
 }
 
+/* ── a choice that asks for travel: `knob_detents` + `peek: false` ────────── */
+_log('\nlogic: an enum that declares its travel turns slowly, and without the list');
+{
+    const { handleAutomationKnob, automationKnobTouched, automationKnobReleased, resetAutomation } =
+        await import('../../dist/esm/seq/automation.js');
+    const { editStepDown, resetStepEdit } = await import('../../dist/esm/seq/step-edit.js');
+    const { peekSeqCmdQueue } = await import('../../dist/esm/seq/engine.js');
+    const { resetSeqState } = await import('../../dist/esm/seq/state.js');
+    const four = ['Sustain', 'Short', 'Pizzicato', 'Tremolo'];
+    schwungGridReload();
+    const model = bootModel({
+        'synth:name': 'Mock',
+        'synth:ui_hierarchy': JSON.stringify({
+            levels: { root: { name: 'Main', knobs: ['artic', 'plain', 'cut'], params: ['artic', 'plain', 'cut'] } },
+        }),
+        'synth:chain_params': JSON.stringify([
+            { key: 'artic', name: 'Articulation', type: 'enum', options: four, knob_detents: 32, peek: false },
+            { key: 'plain', name: 'Plain', type: 'enum', options: four },
+            { key: 'cut', name: 'Cutoff', type: 'float', min: 0, max: 1 },
+        ]),
+        'synth:artic': '0', 'synth:plain': '0', 'synth:cut': '0.5',
+    });
+    for (let i = 0; i < 20; i++) model.tick();
+    const owner = pageOwnerOf(model), page = owner.page;
+    ok('the page is delegated', !!page);
+    for (let i = 0; i < 12 * 60 && !page.ready; i++) page.tick();
+    const at = {};
+    for (let k = 0; k < 8; k++) { const i = owner.knobParamInfo(k); if (i) at[i.key] = k; }
+    const val = (key) => owner.knobParamInfo(at[key]).value;
+    const turn = (key, n) => { for (let i = 0; i < Math.abs(n); i++) page.knobTurn(at[key], Math.sign(n)); };
+
+    page.knobTouch(at.artic, true);
+    turn('artic', 31);
+    eq('31 units: nothing yet', val('artic'), 0);
+    turn('artic', 1);
+    eq('32 units: the next option', val('artic'), 1);
+    eq('and no list was raised', page.peekOpen(), false);
+    turn('artic', 64);
+    eq('each further 32: one more', val('artic'), 3);
+    turn('artic', 100);
+    eq('it stops at the last', val('artic'), 3);
+    page.knobTouch(at.artic, false);
+    page.knobTouch(at.artic, true);
+    page.knobTurn(at.artic, -20); page.knobTouch(at.artic, false);
+    page.knobTouch(at.artic, true); page.knobTurn(at.artic, -20);
+    eq('half a turn left over from another touch does not count', val('artic'), 3);
+    page.knobTurn(at.artic, -12);
+    eq('back one, in one touch', val('artic'), 2);
+    page.knobTouch(at.artic, false);
+
+    page.knobTouch(at.plain, true);
+    turn('plain', 4);
+    eq('an enum that asks nothing keeps its 4 units', val('plain'), 1);
+    eq('and its list', page.peekOpen(), true);
+    page.knobTouch(at.plain, false);
+
+    /* The same travel when the turn is a lock on a held step. */
+    resetAutomation(); resetSeqEngine(); resetSeqState(); resetStepEdit();
+    const info = owner.knobParamInfo(at.artic);
+    eq('the lane layer is told', info.detents, 32);
+    eq('an undeclared one is not', owner.knobParamInfo(at.plain).detents, undefined);
+    editStepDown(1);
+    automationKnobTouched(at.artic);
+    const locks = () => peekSeqCmdQueue().filter((o) => /^aset 0 /.test(o)).length;
+    eq('under a hold a short turn is still consumed', handleAutomationKnob(0, at.artic, info, 31, () => true), true);
+    eq('and locks nothing', locks(), 0);
+    handleAutomationKnob(0, at.artic, info, 1, () => true);
+    eq('the full travel locks once', locks(), 1);
+    automationKnobReleased(0, at.artic, info);
+    resetSeqState(); resetStepEdit(); resetAutomation(); resetSeqEngine();
+    env.setParams(MOCK_SYNTHS.test16);
+}
+
 }

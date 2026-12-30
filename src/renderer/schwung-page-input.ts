@@ -22,7 +22,8 @@ import type { PageSeat } from './schwung-page-seat.js';
 /* The detent accumulator the sequencer pages have always used. Imported rather
  * than reimplemented: one rule for "how much raw CC is one click", stated once
  * (`seq/detent.ts`). */
-import { countDetents } from '../seq/detent.js';
+import { countDetents, declaredDetents } from '../seq/detent.js';
+import { ENUM_DELTA_DIV } from '../model/constants.js';
 import { createPresetKnob, type PresetPeek } from './schwung-preset-knob.js';
 
 export interface PageInput {
@@ -106,6 +107,8 @@ export function createPageInput(ctl: any, lib: any, port: PageParamSource,
      * whole rule, and dropping one is what made a movy knob move on one turn
      * direction and not the other. */
     const turnAccum: number[] = [];
+    /* The same, for an enum that declares its own travel (`knob_detents`). */
+    const slowAccum: number[] = [];
 
     return {
         /*
@@ -153,6 +156,16 @@ export function createPageInput(ctl: any, lib: any, port: PageParamSource,
              * the expansion below — and the module feel it was measured
              * against — is untouched.
              */
+            /* AN ENUM THAT DECLARES ITS TRAVEL is gated here, a whole option at a
+             * time: Schwung's own gate gets exactly the calls one option costs
+             * (one under Shift, which lifts it), so it never holds a remainder. */
+            const slow = declaredDetents(typeof ctl.metaAt === 'function' ? ctl.metaAt(slot) : null);
+            if (slow > 0) {
+                const opts = countDetents(slowAccum, slot, delta, slow);
+                const calls = Math.abs(opts) * (shift ? 1 : ENUM_DELTA_DIV);
+                for (let i = 0; i < calls; i++) ctl.onKnobTurn(slot, dir);
+                return;
+            }
             const key = typeof ctl.keyAt === 'function' ? ctl.keyAt(slot) : null;
             const per = (key && port.rawPerDetent) ? (port.rawPerDetent(qualify(key)) || 1) : 1;
             let n: number;
@@ -165,7 +178,10 @@ export function createPageInput(ctl: any, lib: any, port: PageParamSource,
             }
             for (let i = 0; i < n; i++) ctl.onKnobTurn(slot, dir);
         },
-        knobTouch: (slot: number, down: boolean) => { ctl.onKnobTouch(slot, down); },
+        knobTouch: (slot: number, down: boolean) => {
+            slowAccum[slot] = 0;      // a new hand on the knob starts from zero
+            ctl.onKnobTouch(slot, down);
+        },
         presetKnobLevel: preset.level,
         presetStep: (delta: number) => preset.stepAnywhere(delta),
         presetPeek: () => preset.peek(),

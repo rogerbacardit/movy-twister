@@ -14,6 +14,7 @@ import { movyCtx } from './schwung-ctx.js';
 import { isLfoComponent } from '../chain/config.js';
 import { schwungLib } from './schwung-lib.js';
 import { enumUsesIndex } from '../model/enum-value.js';
+import { declaredDetents } from '../seq/detent.js';
 import type { PageAutomation } from '../types/page-automation.js';
 
 /* movy draws its own header, bank bar and footer; Schwung is asked for the
@@ -151,6 +152,7 @@ export function createPageRender(ctl: any, deps: {
                 min, max,
                 type: enumOf ? 'enum' : (m.type || (m.kind === 'enum' ? 'enum' : 'float')),
                 ...(enumOf ? { options: enumOf.options, wiresNames: enumOf.wiresNames } : {}),
+                ...(enumOf && declaredDetents(m) ? { detents: declaredDetents(m) } : {}),
                 /* Same rule movy applies: a numeric range or an enum with two
                  * or more options is automatable (D14), a door or a trigger is
                  * not — EXCEPT the LFO page (SP-55): its

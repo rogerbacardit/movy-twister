@@ -80,6 +80,10 @@ never from a per-module table.
   whatever the units; params with ≤ 8 values take four clicks per step; the
   discarded remainder and a `.5` tie once made a CCW click do nothing on 257 of
   464 integer params — symmetry is a test, not an assumption.
+- **Travel per option** — `knob_detents: 32` on an enum of three or more options in a
+  module's `chain_params` makes ONE option cost that many raw units (a Move knob sends
+  ~210 a rotation; the default gate is 4). It holds for a turn, a held-step lock and a
+  live take. `peek: false` (Schwung's own field) keeps the option list from opening.
 - **Wide acceleration** — `knob_acceleration: "wide"` scaled a UNIT step, never
   the accumulated delta (a fast spin arrives as one big delta; multiplying it
   compounds twice).

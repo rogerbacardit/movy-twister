@@ -16,6 +16,7 @@ import { seqCmd, requestLabelSync } from './engine.js';
 import type { LaneBindInfo } from './lane-mapping.js';
 import { AUTO_LANES } from './constants.js';
 import { toLane7, stepLane7, type LaneShape } from './lane-value.js';
+import { countDetents } from './detent.js';
 import { seqState } from './state.js';
 import { seqToast } from './render.js';
 import { beginStepAutomation, heldRange } from './step-edit.js';
@@ -181,8 +182,12 @@ function accumLive(track: number, lane: number, ctx: string, seed: number, delta
  * releasing one (a tap) clears that step's automation for the param. */
 const touchedNotTurned = new Set<number>();
 
+/* Turn banked per knob for an enum that declares its travel (`detents`). */
+const slowAccum: number[] = [];
+
 /* Knob touched: in step-automation mode, arm tap-to-clear for this knob. */
 export function automationKnobTouched(physK: number): void {
+    slowAccum[physK] = 0;
     if (seqState.stepAutoMode) touchedNotTurned.add(physK);
 }
 
@@ -243,6 +248,12 @@ export function handleAutomationKnob(
     const held = seqState.stepAutoMode;
     if (!held && !recArmed) return false;
     touchedNotTurned.delete(physK); // a turn → not a tap (no clear on release)
+    /* An enum that asked for travel gets it under a lock and in a take too. Banked
+     * turns are consumed and write nothing: no lock the hand did not reach. */
+    if (info.detents) {
+        delta = countDetents(slowAccum, physK, delta, info.detents);
+        if (delta === 0) return true;
+    }
 
     // Step-automation or Rec: ensure a lane, then write a lock at the target step.
     const tp = info.target + ':' + info.ioKey;
@@ -289,6 +300,7 @@ export function handleAutomationKnob(
  * to base, or sync the engine base for a normal edit. `info.value` is the
  * param's current (base) value. */
 export function automationKnobReleased(track: number, physK: number, info: KnobParamInfo): void {
+    slowAccum[physK] = 0;
     /* The capacitive release is the real end of a knob gesture, so it is what
      * closes the undo group the turn opened (store.ts / step automation). The
      * idle timeout in group.ts only covers a release that never arrives. */

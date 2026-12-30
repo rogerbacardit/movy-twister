@@ -23,6 +23,9 @@ far. Earlier work is summarised in the timeline below for context.
 
 ### Added
 
+- **Slow choice knobs** (`knob_detents` in a module's `chain_params`): how far a knob turns
+  per option, and with `peek: false` the option changes in place, without opening the list.
+  Only modules that ask for it (Orchestra).
 - **Modules can know which pads are held** (`held_pads_param`, `keyboard/module-feedback.ts`).
   RithmGen 0.13 uses it: its Beat Repeat loops only the pads you hold. The RithmGen panel of
   the kits page has the new Beat Repeat controls: Interval, Offset, Grid and Grid variation.
