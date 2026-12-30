@@ -1899,6 +1899,18 @@ In **SONG**, clicking a Set also opens it on the Move. While something plays, th
 page asks first: **OPEN ON NEXT BAR**, or **EDIT ONLY** to edit that Set and leave the
 music alone. Clicking a track under **TRACKS** shows it in PRESET.
 
+To rename a Set, click **✎** beside its large title, or double-click it in the list
+(the first click also opens it). **Enter** keeps the name, **Esc** leaves it as it was.
+Accents are dropped: the Move's screen cannot draw them.
+
+To delete a clip, point at it in **CLIPS** (tap it on an iPad) and click the bin in its
+preview, or select it and press **Delete**. It works on the Set that is open on the Move;
+with the Brain on, press Stop first.
+
+A Set that has no song yet shows an **AUTOMATIC SONG**: one section with the clips of
+column 1 (or of the first column that has any), at least 4 bars long. Nothing is saved
+until you change something; then it becomes the Set's song.
+
 **PRESET** fits an iPad held sideways, or a computer. Everything you do there happens on the Move,
 also while playing, and what you do on the Move shows there.
 
@@ -1919,18 +1931,6 @@ they do not fit below. A dashed **+** is an empty place.
 
 - Drag a knob up or right for more, down or left for less; hold Shift for fine steps.
 - Tap a switch to flip it, a button to fire it, or a list to choose from it.
-To rename a Set, click **✎** beside its large title, or double-click it in the list
-(the first click also opens it). **Enter** keeps the name, **Esc** leaves it as it was.
-Accents are dropped: the Move's screen cannot draw them.
-
-To delete a clip, point at it in **CLIPS** (tap it on an iPad) and click the bin in its
-preview, or select it and press **Delete**. It works on the Set that is open on the Move;
-with the Brain on, press Stop first.
-
-A Set that has no song yet shows an **AUTOMATIC SONG**: one section with the clips of
-column 1 (or of the first column that has any), at least 4 bars long. Nothing is saved
-until you change something; then it becomes the Set's song.
-
 - A box with an arrow, such as DR32's sample, opens on the Move only.
 - **CHANGE** replaces the device and **REMOVE** takes it out; both ask first. Above the synths
   are the favourites of all of them: one tap loads synth and preset.
