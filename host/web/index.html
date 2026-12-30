@@ -54,6 +54,9 @@ h1.tc{color:var(--sc)}
 .row{display:flex;align-items:center;gap:6px;height:25px;padding:0 8px;border-top:1px solid #1e1e21;cursor:pointer;font:600 11px ui-monospace,Menlo,monospace}
 .row:first-child{border-top:0}.row:hover{background:#18181b}
 .row .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row input,#songh input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid #4dd2ff;border-radius:3px;font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.04em;padding:2px 4px;outline:none}
+#songh input{width:100%;font:inherit;padding:0 4px}
+#songh .rn{all:unset;cursor:pointer;color:#777;font-size:.75em;padding:0 8px}#songh .rn:hover,#songh .rn:focus-visible{color:#fff}
 .row .pn{color:#666;font-weight:500;font-size:9px;width:14px}
 .row .ky{width:40px;white-space:nowrap;flex:none;color:#aaa;font-weight:600;font-size:9px}
 .row .bp{color:#777;font-weight:500;font-size:9px;width:26px;text-align:right}
@@ -310,7 +313,9 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 /* clip popup footer: drag handle (.mid out of the page) + delete (needs an engine command) */
 #tip .ft{margin-top:5px;display:flex;justify-content:space-between;align-items:center}
 #tip .dgc{display:inline-flex;align-items:center;gap:4px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#000;background:var(--tc);border-radius:4px;padding:2px 9px;cursor:grab;user-select:none}
-#tip .tdel{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;padding:0;border:1px solid #3a3a42;border-radius:4px;background:#222228;color:#aaa;cursor:not-allowed;opacity:.55}
+#tip .tdel{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;padding:0;border:1px solid #3a3a42;border-radius:4px;background:#222228;color:#aaa;cursor:pointer}
+#tip .tdel:hover,#tip .tdel:focus-visible{background:#ff4d4d;border-color:#ff4d4d;color:#fff;outline:0}
+@media(pointer:coarse){#tip .tdel{width:44px;height:32px}#tip .dgc{padding:8px 9px}}
 /* compact (window < 1530px) */
 @media (max-width:1529px){
  .songcol>.shead>.ctxbar,.songcol>.shead>.panel{flex:0 0 100%;min-width:0}
@@ -382,7 +387,7 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 </main>
 <div id="toasts"></div><div id="thtip"></div><div id="pm"></div>
 <div class="cfm" id="cfm" role="dialog" aria-modal="true" aria-labelledby="cfT"><div class="bx"><h3 id="cfT"></h3><p id="cfP"></p><div class="cbt"><button id="cfNo">CANCEL</button><button class="dg" id="cfYes">DELETE</button></div></div></div>
-<div id="tip"><h5 id="tipt"></h5><canvas id="tipc"></canvas><div class="tm"><span id="tipa"></span><span id="tipb"></span></div><div class="ft"><span class="dgc" id="tipd" draggable="true" title="Drag out of the page to save the clip as a .mid file. Copy/move between cells: Editing modules needs an engine command (not available yet)" aria-label="Drag handle: drop the clip as a MIDI file">⠿ .MID</span><button type="button" class="tdel" id="tipx" disabled title="Editing modules needs an engine command (not available yet)" aria-label="Delete clip (not available yet)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button></div></div>
+<div id="tip"><h5 id="tipt"></h5><canvas id="tipc"></canvas><div class="tm"><span id="tipa"></span><span id="tipb"></span></div><div class="ft"><span class="dgc" id="tipd" draggable="true" title="Drag out of the page to save the clip as a .mid file" aria-label="Drag handle: drop the clip as a MIDI file">⠿ .MID</span><button type="button" class="tdel" id="tipx" title="Delete this clip" aria-label="Delete this clip"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button></div></div>
 <div id="pinscr"><h1>MOVY BRAIN</h1><div class="mut" style="font:500 11px ui-monospace,Menlo,monospace">PIN shown on the Move screen</div>
 <input id="pinin" maxlength="4" inputmode="numeric" autocomplete="off"><div id="pinerr"></div></div>
 <script>
@@ -503,7 +508,7 @@ async function loadSet(id,force){
   loadingSet[id]=true;
   try{
     var r=await api('/api/set/'+encodeURIComponent(id));
-    if(r.ok){var d=await r.json(),i=libIndex(id);d.bpm=(d.bpm||0)/100;d.n=i>=0?libSets()[i].clips:0;S.sets[id]=d;render()}
+    if(r.ok){var d=await r.json(),i=libIndex(id);d.bpm=(d.bpm||0)/100;d.n=i>=0?libSets()[i].clips:0;S.sets[id]=dropGone(id,d);render()}
   }catch(e){}
   delete loadingSet[id];
 }
@@ -610,6 +615,27 @@ function goPreset(id,t){
   else ask('OPEN '+(setName(id)||'SET').toUpperCase()+'?',[document.createTextNode('PRESET works on the Set that is open on the Move. It is playing: open this one when the bar ends?')],'OPEN ON NEXT BAR',function(){open(true)},{go:true});
 }
 
+/* Set rename, in its row or in the SONG title. The name keeps its case, as on the Move; accents lose their mark (the Move's font is ASCII). */
+function renameSet(id,host){
+  var i=libIndex(id);if(i<0||!host||S.editing)return;
+  var old=libSets()[i].name,inp=el('input');inp.maxLength=48;inp.value=old;inp.setAttribute('aria-label','Set name');
+  var row=host.closest('.row');if(row)row.draggable=false;                 /* selecting text must not drag the Set */
+  S.editing=true;fill(host,[inp]);inp.focus();inp.select();
+  var fin=false;
+  function end(ok){
+    if(fin)return;fin=true;S.editing=false;
+    var v=inp.value.normalize('NFD').replace(/[^\x20-\x7E]/g,'').trim().slice(0,48),k=libIndex(id);
+    if(ok&&v&&v!==old&&k>=0){libSets()[k].name=v;op('setRename',{set:id,name:v}).then(function(r){setTimeout(loadLib,r.ok?1000:0)})}
+    inp.remove();render();
+  }
+  inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')end(true);else if(e.key==='Escape')end(false)};
+  inp.onblur=function(){end(true)};
+  inp.onclick=inp.ondblclick=function(e){e.stopPropagation()};
+}
+/* delegated: a click rebuilds the rows, so the second click of a double-click lands on a new one */
+$('lib').addEventListener('dblclick',function(e){var r=e.target.closest('.row');if(r&&r.dataset.id&&!e.target.closest('input'))renameSet(r.dataset.id,r.querySelector('.nm'))});
+$('songh').addEventListener('dblclick',function(e){if(S.sel.set&&!e.target.closest('input'))renameSet(S.sel.set,this)});
+
 /* ====================================================================== render: header */
 function renderHeader(){
   var d=$('cdot');d.className='dot'+(S.conn==='on'?' ok':S.conn==='off'?'':' wait');
@@ -643,7 +669,7 @@ function renderSets(){
   var lib=$('lib'),keep=lib.scrollTop,rows=[],selRow=null;
   if(!n)rows.push(el('div','empty',S.lib?'No Sets in the library':'Loading…'));
   l.forEach(function(s,k){
-    var r=el('div','row');r.style.setProperty('--sc',setColor(s.id));r.tabIndex=0;
+    var r=el('div','row');r.style.setProperty('--sc',setColor(s.id));r.tabIndex=0;r.dataset.id=s.id;r.title='Click opens it on the Move · double-click renames it';
     var fs=firstSong(s.id),c=S.sets[s.id];
     var bpm=fs&&fs.bpm>0?fs.bpm:(c&&c.bpm>0?c.bpm:null);
     r.appendChild(el('span','cd'));r.appendChild(el('span','pn',pad2(k+1)));r.appendChild(el('span','nm',s.name));
@@ -712,13 +738,25 @@ window.clipToMidi=clipToMidi;
 /* set a drag payload that makes the browser save the clip as .mid when dropped outside the page */
 var dragClip=null;
 /* Clip edits go to the OPEN Set only (engine session verbs); the .mid of a closed Set is read from its file. */
+/* The engine writes the Set's file about 2 s after an edit, so until then a refetch still brings a deleted clip: hide it. */
+var gone=[];
+function dropGone(id,d){
+  gone=gone.filter(function(g){return Date.now()<g.until});
+  if(d)d.clips=d.clips.filter(function(k){return !gone.some(function(g){return g.id===id&&g.r===k.track&&g.t===k.slot})});
+  return d;
+}
+function clipGone(id,r,t){
+  gone.push({id:id,r:r,t:t,until:Date.now()+4500});
+  var d=S.sets[id];if(d){d=Object.assign({},d);delete d._f;S.sets[id]=dropGone(id,d);render()}
+}
 function clipEdit(name,r,t,to){
   var id=S.sel.set;
   if(!S.snap||S.snap.open!==id){toast('Open this Set on the Move to edit its clips',true);return}
   var args={set:id,track:r},del=name==='clipDel',nm=del?'DELETE CLIP?':name==='clipMove'?'MOVE CLIP?':'COPY CLIP?';
+  if((del||name==='clipMove')&&S.snap.play){toast('Press Stop on the Move first: a clip cannot be '+(del?'deleted':'moved')+' while it plays',true);return}
   if(del)args.slot=t;else{args.from=t;args.to=to}
   function go(){
-    sop(name,args).then(function(res){if(res&&res.ok){setTimeout(function(){loadSet(id,true)},900);setTimeout(function(){loadSet(id,true)},2500)}});
+    op(name,args).then(function(res){if(res&&res.ok){if(del)clipGone(id,r,t);setTimeout(function(){loadSet(id,true)},900);setTimeout(function(){loadSet(id,true)},2500);setTimeout(function(){loadSet(id,true)},5000)}});
   }
   var occ=!del&&clipOf(r,to);
   if(del)ask(nm,[document.createTextNode('Track '+(r+1)+' · scene '+(t+1)+' is removed from '),el('b',null,(setName(id)||'').toUpperCase()),document.createTextNode('. The Move is changed too.')],'DELETE',go);
@@ -741,7 +779,10 @@ function clipDragOut(e,r,t){
 /* clip grid of the selected Set */
 var tipCell=null,tipTimer=0,tipSwitch=0;
 function renderGrid(){
-  var g=$('grid'),id=S.sel.set,c=id&&S.sets[id],b=id&&setOf(id);
+  var g=$('grid'),id=S.sel.set,c=id&&S.sets[id],b=id&&setOf(id),sig=JSON.stringify([id,b&&b.sceneNames]);
+  /* every piece of news from the Move comes here: an unchanged grid keeps its preview open and its focused clip */
+  if(g.firstChild&&g._c===c&&g._s===sig)return;
+  g._c=c;g._s=sig;
   tipClose(true);
   if(!id){fill(g,[el('div','empty','—')]);return}
   var names=b&&b.sceneNames||[],bySlot={},per=[];
@@ -801,6 +842,7 @@ function editScene(cell,t){
     if(fin)return;fin=true;
     var v=inp.value.toUpperCase().replace(/[^\x20-\x7E]/g,'').trim().slice(0,8);
     S.editing=false;
+    inp.remove();
     if(ok&&v!==(b.sceneNames[t]||'')){b.sceneNames[t]=v;op('setSceneName',{set:id,scene:t,name:v})}
     renderSets();
   }
@@ -878,6 +920,7 @@ function tipClose(now){
   g.addEventListener('drop',function(e){var c=e.target.closest('.c');if(!dragClip||!c||+c.dataset.r!==dragClip.r||+c.dataset.t===dragClip.t)return;e.preventDefault();c.classList.remove('dov');var d=dragClip;dragClip=null;clipEdit(e.altKey?'clipCopy':'clipMove',d.r,d.t,+c.dataset.t)});
   $('tipd').addEventListener('dragstart',function(e){if(!tipCell)return;clipDragOut(e,+tipCell.dataset.r,+tipCell.dataset.t)});
   g.addEventListener('keydown',function(e){if(e.key==='Delete'||e.key==='Backspace'){var c=e.target.closest&&e.target.closest('.c.f');if(c){e.preventDefault();clipEdit('clipDel',+c.dataset.r,+c.dataset.t)}}});
+  $('tipx').onclick=function(e){e.stopPropagation();if(!tipCell)return;var r=+tipCell.dataset.r,t=+tipCell.dataset.t;tipClose(true);clipEdit('clipDel',r,t)};
   tip.addEventListener('mouseenter',function(){clearTimeout(tipTimer)});
   tip.addEventListener('mouseleave',function(){tipClose()});
   window.addEventListener('resize',function(){tipClose(true)});
@@ -982,7 +1025,7 @@ function renderLiveset(){
     var nm=el('div','nm'),b=el('b');b.appendChild(el('span','tx',setName(e.set)||e.name||'(missing Set)'));
     if(arch){if(e.from){var f=el('em','cu fr','from '+e.from);f.title='Removed from liveset '+e.from;b.appendChild(f)}}
     else if(inf.custom){var c=el('em','cu','custom');c.title=inf.custom+' override(s) vs Set default';b.appendChild(c)}
-    nm.appendChild(b);nm.appendChild(el('small',null,inf.known?(inf.bpm?+inf.bpm.toFixed(1):'—')+' BPM · '+(inf.key||'—'):'no song in this Set'));
+    nm.appendChild(b);nm.appendChild(el('small',null,inf.known?(inf.bpm?+inf.bpm.toFixed(1):'—')+' BPM · '+(inf.key||'—'):'automatic song'));
     r.appendChild(nm);r.appendChild(el('span','cnt',inf.secs?mmss(inf.secs):'—'));
     var rm=el('button','rm','×');rm.title=arch?'Delete forever':'Remove from liveset · moves to ARCHIVED';rm.setAttribute('aria-label',rm.title);r.appendChild(rm);
     out.push(r);
@@ -1247,16 +1290,28 @@ function fmtR(r){return Math.abs(r-Math.round(r))<.01?String(Math.round(r)):Stri
 function secsOf(bars,bpm){return bpm>0?Math.round(bars*240/bpm):0}
 function stepNorm(s){return {scene:s.scene,bars:s.bars,glide:!!s.glide,ramp:s.ramp||0,mute:s.mute||0,intro:!!s.intro}}
 
+/* A Set with no Brain song shows an automatic one: column 1 (the first with clips, if 1 is empty), repeated to
+   4 bars at least like the Move's own new songs. Nothing is stored until the first edit, which carries it (sop). */
+function autoSong(id){
+  var f=setFacts(id),t=0,lp;
+  if(f)while(t<SCENES&&!f.at.some(function(a){return a[t]}))t++;
+  if(t===SCENES)t=0;
+  lp=loopBars(id,t);
+  return {auto:true,bpm:0,key:'',end:'stop',steps:[{scene:t,bars:Math.min(SECMAX,lp*Math.ceil(4/lp))}]};
+}
+
 /* ---- the context + effective song ---- */
 function sctx(){
-  var id=S.sel.set,b=id&&setOf(id),base=b&&b.songs&&b.songs[0];
-  if(!id||!base)return null;
+  var id=S.sel.set,b=id&&setOf(id);
+  if(!b)return null;
+  var base=firstSong(id)||autoSong(id);
   var l=curList(),e=l&&!l.archived&&l.songs[S.sel.song];
   var ls=S.sel.ctx==='ls'&&!!e&&e.set===id;
   var c={id:id,base:base,ls:ls,list:ls?l:null,pos:S.sel.song,e:ls?e:null,over:ls&&e.over||null};
   c.key=ls?'L'+l.id+'/'+S.sel.song+'/'+id:'S'+id;
   var src=ls&&e.eff?e.eff:base;
   c.eff={bpm:src.bpm,key:src.key||'',end:src.end,steps:src.steps.map(stepNorm)};
+  c.auto=!!base.auto;
   c.optim=!!(S.ovl&&S.ovl.key===c.key);
   if(c.optim)c.eff=S.ovl.eff;
   c.baseEff={bpm:base.bpm,key:base.key||'',end:base.end,steps:base.steps.map(stepNorm)};
@@ -1273,6 +1328,8 @@ function mutate(c,fn){
 }
 function sop(name,args){
   var o=S.ovl;if(o)o.n++;
+  var l=args.list&&listById(args.list),e=l&&l.songs[args.pos===undefined?args.song:args.pos],id=args.set||e&&e.set;
+  if(id&&!firstSong(id))args=Object.assign({init:autoSong(id).steps[0]},args);   /* the automatic song becomes the Set's */
   return op(name,args).then(function(r){if(o){o.n--;if(o.n<=0&&S.ovl===o)S.ovl=null}render();return r});
 }
 function setField(c,f,v){
@@ -1361,14 +1418,19 @@ function nextTxt(c,i){
 }
 function renderSong(){
   var c=sctx(),id=S.sel.set;
-  var hd=$('songh');hd.textContent=id?(setName(id)||'').toUpperCase():'-';
+  var hd=$('songh');
+  if(!hd.querySelector('input')){
+    var hn=id?(setName(id)||'').toUpperCase():'-',hk=[document.createTextNode(hn)];
+    if(id&&setName(id)){var rn=el('button','rn','✎',{type:'button',title:'Rename this Set','aria-label':'Rename this Set'});rn.onclick=function(){renameSet(S.sel.set,hd)};hk.push(rn)}
+    if(hd.dataset.n!==hn||!hd.firstChild||hd.firstChild.nodeType!==3){hd.dataset.n=hn;fill(hd,hk)}
+  }
   if(!c){
-    var why=!S.snap?'Loading…':!id?'Select a Set':'This Set has no Brain song yet';
+    var why=!S.snap?'Loading…':!id?'Select a Set':'Loading this Set…';
     $('songsub').textContent='';fill($('ctxbar'),[]);fill($('panel'),[]);fill($('tl'),[]);fill($('tlr'),[]);fill($('secs'),[el('div','sempty',why)]);
     $('addstep').disabled=true;sigSong='';renderTracks(null);return;
   }
   if(sdrag)return;                                    /* a section drag in flight must not be rebuilt under the mouse */
-  var fc=S.sets[id],sig=JSON.stringify([c.key,c.eff,c.over,c.list&&c.list.name,c.ls&&c.list.songs[c.pos+1]&&c.list.songs[c.pos+1].set,setOf(id).sceneNames,S.sec&&S.sec.i,fc?fc.n+':'+fc.clips.length:0,$('tl').clientWidth,setName(id),innerWidth]);
+  var fc=S.sets[id],sig=JSON.stringify([c.key,c.auto,c.eff,c.over,c.list&&c.list.name,c.ls&&c.list.songs[c.pos+1]&&c.list.songs[c.pos+1].set,setOf(id).sceneNames,S.sec&&S.sec.i,fc?fc.n+':'+fc.clips.length:0,$('tl').clientWidth,setName(id),innerWidth]);
   if(sig===sigSong)return;
   sigSong=sig;
   var st=c.eff.steps,n=st.length,bpm=c.eff.bpm,i=selI(c),bars=0;
@@ -1378,6 +1440,7 @@ function renderSong(){
   /* context bar */
   var cp=el('span','cpill');
   if(c.ls){cp.className='cpill ls'+(no?' cu':'');cp.textContent='IN LIVESET · '+c.list.name+' · SONG '+(c.pos+1)+' · '+(no?'CUSTOMIZED':'USING SET DEFAULT')}
+  else if(c.auto&&!c.optim){cp.textContent='AUTOMATIC SONG · COLUMN '+(c.eff.steps[0].scene+1);cp.title='This Set has no song of its own yet. The first thing you change here saves it.'}
   else cp.textContent='SET DEFAULT · '+(setName(id)||'').toUpperCase();
   var sv=el('button','lnk ghost',null);sv.appendChild(document.createTextNode('SAVE'));sv.appendChild(el('span','lg',' AS SET DEFAULT'));
   sv.classList.remove('dis');sv.title='SAVE AS SET DEFAULT · the Set default becomes this liveset\u2019s config';

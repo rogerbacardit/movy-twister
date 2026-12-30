@@ -10,7 +10,7 @@
  *
  * COST: one bulk read every other web tick (10 a second), and nothing with no page open. */
 
-export const DEV_OPS = ['devWatch', 'devSet', 'devClear', 'trackSelect', 'trackVol', 'trackStop', 'transportPlay', 'favSet', 'setOpen'];
+export const DEV_OPS = ['devWatch', 'devSet', 'devClear', 'trackSelect', 'trackVol', 'trackStop', 'transportPlay', 'favSet', 'setOpen', 'setRename'];
 export const DEV_SLOTS = ['midi_fx1', 'synth', 'fx1', 'fx2'];
 export const DOC_LIVE = 4, DOC_MODULES = 5;      // host/web.h
 const TRACKS = 16, CLIPS = 8;
@@ -40,6 +40,7 @@ export interface DevCtx {
     favToggle(module: string, key: string): boolean;                                  // false = could not be saved
     modules(): object;                                                                // what is installed, by slot kind
     openSet(id: string, onBar: boolean): string | null;
+    renameSet(id: string, name: string): string | null;                               // any Set of the library, open or not
     doc(n: number, json: string): boolean;
 }
 
@@ -143,6 +144,12 @@ export function devOp(ctx: DevCtx, op: any): string | null {
         return (ctx.favs()[op.module] ?? []).includes(op.key) === op.on || ctx.favToggle(op.module, op.key) ? null : 'could not save the favourites';
     }
     if (op.op === 'setOpen') return typeof op.set === 'string' && op.set !== '' ? ctx.openSet(op.set, op.onBar === true) : 'bad op';
+    if (op.op === 'setRename') {
+        /* One line of the library's wire format, and what the Move's font can draw. */
+        const name = typeof op.name === 'string' ? op.name.trim() : '';
+        if (typeof op.set !== 'string' || op.set === '' || /\s/.test(op.set)) return 'bad op';
+        return /^[\x20-\x7E]{1,48}$/.test(name) ? ctx.renameSet(op.set, name) : 'bad Set name';
+    }
     if (typeof op.set !== 'string' || op.set === '' || op.set !== ctx.openId()) return 'that Set is not the one open on the Move';
     if (op.op === 'transportPlay') { if (!ctx.playing()) ctx.seq('play'); return null; }
     if (!int(op.track, TRACKS)) return 'track out of range';

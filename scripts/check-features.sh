@@ -32,6 +32,8 @@ FEATURES=(
   "Touch strip bends the held KO FX|kofxBend"
   "Slow choice knobs a module asks for (Orchestra)|knob_detents"
   "Captured chords on screen (ChordGen)|clip_notes_param"
+  "Web SONG page renames Sets|setRename"
+  "Web SONG page: automatic song from column 1|bad init"
 )
 # The same for what lives in the engine and the host: "name|file|grep pattern".
 SOURCES=(

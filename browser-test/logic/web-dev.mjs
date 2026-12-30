@@ -15,6 +15,7 @@ export async function run() {
         session: (t) => ({ exist: t === 2 ? 0b100000001 : 0, playing: -1, queued: -1 }), favs: () => f.favs,
         favToggle: (m, k) => { const l = f.favs[m] ||= []; l.includes(k) ? l.splice(l.indexOf(k), 1) : l.push(k); return f.saves; },
         modules: () => ({ synth: ['obxd'], fx: [], midi: [] }), openSet: (id, bar) => { f.opened.push(id + bar); return null; },
+        renameSet: (id, n) => { f.named = id + '=' + n; return id === 'u9' ? 'no such Set' : null; },
         doc: (n, j) => { f.docs[n] = JSON.parse(j); f.sent.push(n); return true; },
     };
     const op = (name, o) => W.devOp(ctx, { op: name, set: 'u1', track: 2, ...o });
@@ -50,6 +51,12 @@ export async function run() {
     eq('no star for a bad key', [op('favSet', { module: '../x', key: '|3|B', on: true }), op('favSet', { module: 'obxd', key: 'Bass', on: true })].join(), 'bad op,bad op');
     f.saves = false; eq('a star that is not saved says so', op('favSet', { module: 'obxd', key: '|4|B', on: true }), 'could not save the favourites');
     eq('opening a Set', [W.devOp(ctx, { op: 'setOpen', set: 'u2', onBar: true }), W.devOp(ctx, { op: 'setOpen', set: '' }), f.opened.join()].join(), ',bad op,u2true');
+    const ren = (set, name) => W.devOp(ctx, { op: 'setRename', set, name });
+    eq('renaming a Set that is not the open one, case kept', [ren('u2', '  Paper Moon '), f.named].join(), ',u2=Paper Moon');
+    eq('a Set that is not there', ren('u9', 'X'), 'no such Set');
+    f.named = '';
+    eq('no empty, long, non-ASCII or two-line name, and no id that would break the command',
+        [ren('u2', '  '), ren('u2', 'x'.repeat(49)), ren('u2', 'Canción'), ren('u2', 'a\nb'), ren('u2', 5), ren('u2 x', 'A'), f.named].join(), 'bad Set name,bad Set name,bad Set name,bad Set name,bad Set name,bad op,');
     /* A dense page shows over a hundred knobs; the host refuses a read of more than 64 keys, on the audio thread. */
     const many = Array.from({ length: 150 }, (_, i) => 'synth:k' + i);
     for (const k of many) f.vals['2' + k] = '1';

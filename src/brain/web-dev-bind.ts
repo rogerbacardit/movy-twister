@@ -3,7 +3,7 @@
 import { platform } from '../platform/index.js';
 import { currentSetUuid } from '../seq/set-session.js';
 import { wantSet, wantSetAtBar } from '../seq/set-source.js';
-import { libState } from '../seq/sets-lib.js';
+import { libSend, libState } from '../seq/sets-lib.js';
 import { seqState } from '../seq/state.js';
 import { seqCmd } from '../seq/engine.js';
 import { appState } from '../app/state.js';
@@ -81,6 +81,15 @@ export const devCtx: DevCtx = {
     openSet: (id, onBar) => {
         if (!(libState()?.rows ?? []).some((r) => r.id === id)) return 'no such Set';
         if (id !== currentSetUuid()) (onBar && seqState.playing ? wantSetAtBar : wantSet)(id);
+        return null;
+    },
+    renameSet: (id, name) => {
+        const row = (libState()?.rows ?? []).find((r) => r.id === id);
+        if (!row) return 'no such Set';
+        if (name === row.name) return null;
+        libSend('rename ' + id + ' ' + name);
+        row.name = name;                     // the Move's own lists show it now; the engine's answer replaces this
+        appState.dirty = true;
         return null;
     },
     doc: (n, json) => platform.webPublishDoc(n, json),

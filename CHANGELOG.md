@@ -20,6 +20,12 @@ far. Earlier work is summarised in the timeline below for context.
 - **Drum pad colours for an external controller**: a controller that sends channel 16,
   CC 116 every few seconds is sent the pad colours of the track on MIDI IN channel 1
   (SysEx `F0 7D 4D 50`), whatever track the Move is showing.
+- **Rename a Set from the web manager**: double-click its row in SETS, or ✎ beside its
+  title in SONG. It works on any Set, open or not.
+- **A Set with no Brain song can be edited in the web manager.** It shows an automatic
+  song with the clips of column 1; the first change saves it.
+- **Delete a clip from the web manager's SONG page**: the bin in the clip's preview works
+  (it was drawn but disabled), and the Delete key no longer loses its clip.
 
 ### Fixed
 

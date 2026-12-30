@@ -62,6 +62,10 @@ Sections (decision: reuse `stepAdd/stepDel/stepMove/stepBars`, add the rest; bot
 - `stepMute {step, mask:0-65535}`
 - `stepIntro {step:-1..n-1}` (-1 = none; only one INTRO). Insert/delete/move keep it on its section.
 
+Any song or section op may carry `init {scene,bars}`: if the Set has no song yet, it gets one with that single section
+before the op runs; ignored otherwise (`bad init` when out of range). The page shows such a Set with an automatic song
+(column 1) and sends `init` with every edit until the snapshot has the real one.
+
 Set level (Set addressing only): `setSceneName {set,scene:0-7,name}` (uppercased, <=8, printable ASCII, `''` clears),
 `setSetColor {set,color:-1..15}` (-1 = default).
 
@@ -115,6 +119,7 @@ What is too large or changes too often for the snapshot is a DOCUMENT, `GET /api
 - `trackSelect {set,track}`, `trackVol {set,track,v:0-1}` (fader travel), `trackStop {set,track}`, `transportPlay {set}`
 - `favSet {module,key:"bank|index|name",on}`: the Move's own favourites
 - `setOpen {set,onBar}`: at once when stopped; `onBar` waits for the bar while playing
+- `setRename {set,name}`: any Set of the library, open or not; 1-48 printable ASCII, case kept. Errors: `bad Set name`, `no such Set`
 - `ownSave|ownOver|ownLoad|ownDel|ownFav {set,track,slot,module,name,on?}`: the user's presets, in
   `/data/UserData/schwung/presets/<module>/<name>.json` (Schwung's format). A `:state` that cannot be read is never written.
 

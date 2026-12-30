@@ -7,13 +7,28 @@ import {
     MAX_TRANSITION_BARS, SCENES, brainAddSong, brainDeleteSong, emptyBrain, songRename,
 } from './model.js';
 import { COLORS, sceneNameNorm } from './brain-ext.js';
-import { type WebState, brainOf, isInt, validSetId } from './web-api-util.js';
+import { type WebState, brainOf, isInt, listOf, validSetId } from './web-api-util.js';
 
 function songOf(st: WebState, op: any): { b: BrainSet; s: BrainSong } | string {
     const b = brainOf(st, op.set);
     if (!b) return 'no such set';
     if (!isInt(op.song, 0, b.songs.length - 1)) return 'no such song';
     return { b, s: b.songs[op.song] };
+}
+
+/** `init` {scene,bars}, on any song or section op. The page shows a Set with no song as one
+ *  section of its first column; its first edit carries that section, which becomes the
+ *  Set's song here, before the op runs. Ignored once the Set has a song, so a burst of edits
+ *  may all carry it, in any order. */
+export function songInit(st: WebState, op: any): string | null {
+    const id = op.list !== undefined ? listOf(st, op.list)?.songs[op.pos ?? op.song]?.uuid : op.set;
+    const b = brainOf(st, id), i = op.init;
+    if (!b) return 'no such set';
+    if (b.songs.length > 0) return null;
+    if (!isInt(i?.scene, 0, SCENES - 1) || !isInt(i?.bars, 1, MAX_BARS)) return 'bad init';
+    brainAddSong(b, [i.scene]);
+    b.songs[0].stepBars = [i.bars];
+    return null;
 }
 
 export function songSet(st: WebState, op: any): string | null {

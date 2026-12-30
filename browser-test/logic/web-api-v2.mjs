@@ -149,6 +149,21 @@ export async function run() {
     bad('restore without origin', { op: 'lsSongRestore', song: 0 }, ap(ap(s0, { op: 'lsSongArchive', list: 'sl1', song: 0 }), { op: 'lsDel', list: 'sl1' }));
     eq('legacy setlistSongSet to another Set drops over', 'over' in ap(ap(s0, { op: 'lsSongOver', list: 'sl1', song: 0, field: 'bpm', value: 99 }), { op: 'setlistSongSet', list: 'sl1', song: 0, set: 'u2' }).setlists.lists[0].songs[0], false);
 
+    /* ---- a Set with no song: the page's automatic song becomes real with the first edit ---- */
+    const bare = mk(); bare.brains.u1 = M.emptyBrain();
+    const init = { scene: 1, bars: 8 }, steps = (st) => j(W.snapshot(st).brains.u1.songs.map((x) => x.steps.map((y) => [y.scene, y.bars])));
+    let au = ap(bare, { op: 'songSet', set: 'u1', song: 0, field: 'bpm', value: 90, init });
+    eq('init creates the song, then the op runs', [au.brains.u1.songs.length, au.brains.u1.songs[0].bpm, steps(au)].join(), '1,90,[[[1,8]]]');
+    au = ap(au, { op: 'stepAdd', set: 'u1', song: 0, at: 0, scene: 2, bars: 4, init });
+    eq('a later edit that still carries it does not start over', [au.brains.u1.songs[0].bpm, steps(au)].join(), '90,[[[1,8],[2,4]]]');
+    au = ap(bare, { op: 'stepBars', list: 'sl1', pos: 0, step: 0, bars: 16, init });
+    eq('from a liveset: the Set gets the song, the liveset its override', [steps(au), au.setlists.lists[0].songs[0].over !== undefined].join(), '[[[1,8]]],true');
+    bad('an edit without init still has no song to edit', { op: 'songSet', set: 'u1', song: 0, field: 'bpm', value: 90 }, bare);
+    bad('init out of range', { op: 'songSet', set: 'u1', song: 0, field: 'bpm', value: 90, init: { scene: 40, bars: 8 } }, bare);
+    bad('init of a Set that is not there', { op: 'songSet', set: 'zz', song: 0, field: 'bpm', value: 90, init }, bare);
+    bad('an op that fails leaves no song behind', { op: 'songSet', set: 'u1', song: 0, field: 'bpm', value: 9999, init }, bare);
+    eq('(nothing was created)', bare.brains.u1.songs.length, 0);
+
     /* ---- setlists.json: old file reads and rewrites identically; new fields round trip ---- */
     const oldFile = '{"v":1,"active":"sl1","lists":[{"id":"sl1","name":"TOUR","songs":[{"uuid":"u1","name":"ONE"}]}]}';
     eq('old setlists.json round trips byte for byte', L.slSerialize(L.slParse(oldFile)), oldFile);

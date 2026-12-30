@@ -100,7 +100,7 @@ export function applyOp(state: WebState, op: WebOp): OpResult {
     const name = has(ALIAS, op.op) ? ALIAS[op.op] : op.op;
     if (!has(OPS, name)) return fail(state, 'unknown op');
     const next = clone(state);
-    const err = OPS[name](next, op);
+    const err = (op.init !== undefined ? S.songInit(next, op) : null) ?? OPS[name](next, op);
     if (err) return fail(state, err);
     if (JSON.stringify(snapshot({ ...next, v: 0 })) !== JSON.stringify(snapshot({ ...state, v: 0 }))) next.v = state.v + 1;
     return { ok: true, state: next };
